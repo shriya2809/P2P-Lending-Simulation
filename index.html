@@ -59,6 +59,7 @@ nav button[aria-current="true"]:hover{background:var(--paper);color:var(--ink)}
 /* ---------- generic ---------- */
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:24px;margin:22px 0}
 .card>h2:first-child{border-bottom:2px solid var(--line);padding-bottom:.5rem;margin-bottom:1rem}
+.scope{display:inline-block;background:var(--accent-soft);color:var(--accent);border:1px solid #B9C8DC;font-size:.8rem;font-weight:700;padding:3px 11px;border-radius:20px;margin:0 0 10px}
 .hint{color:var(--ink-soft);font-size:.82rem;margin:.25rem 0 0;line-height:1.4}
 .lede{font-size:1.02rem;color:var(--ink-soft);max-width:70ch}
 .btn{
@@ -97,6 +98,8 @@ details.sect > .sect-body > .card{margin:0 0 16px}
 .sect-tools{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 0}
 #t-groups td,#t-groups th{white-space:nowrap}
 #t-groups tr.sumrow td{font-weight:600;border-top:2px solid var(--line)}
+#t-res tr.sumrow td{font-weight:700;border-top:2px solid var(--line-strong)}
+#t-res th{white-space:normal;vertical-align:bottom}
 .runbar{
   position:sticky;bottom:0;background:#fff;border:1px solid var(--line);border-top:3px solid var(--accent);
   border-radius:10px;padding:16px 20px;margin-top:24px;display:flex;flex-wrap:wrap;
@@ -191,6 +194,8 @@ tbody tr:nth-child(even){background:#F7F9FA}
 .empty{background:#fff;border:2px dashed var(--line-strong);border-radius:10px;padding:44px 24px;text-align:center}
 .empty p{max-width:48ch;margin:0 auto .9rem;color:var(--ink-soft)}
 
+#form-top{background:#FBF3DF;border:1px solid #E6CF95;border-left:6px solid var(--catC);border-radius:10px;padding:6px 22px 14px;margin:0 0 20px}
+#form-top .subhead{border-left:0;padding-left:0;margin-top:12px}
 .saved{background:var(--accent-soft);border:1px solid #B9C8DC;border-radius:10px;padding:18px 22px;margin:0 0 20px}
 .saved h3{margin:0 0 .4rem}
 .saved-row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:14px}
@@ -237,6 +242,7 @@ tbody tr:nth-child(even){background:#F7F9FA}
   <section class="view on" id="view-settings">
     <div class="card">
       <h2>Parameters</h2>
+      <div id="form-top"></div>
       <div class="saved" id="saved-box">
         <h3>Saved settings</h3>
         <p class="hint" style="margin:0 0 14px" id="saved-msg">Give the settings below a name and save them. They stay on this computer, so they are still here the next time you open the page. Whatever you last had on screen is also kept automatically.</p>
@@ -293,6 +299,12 @@ tbody tr:nth-child(even){background:#F7F9FA}
       </div>
 
       <div class="headline" id="headline"></div>
+
+      <div class="card" id="res-card" style="display:none">
+        <h2>CSR reserve, payout by payout</h2>
+        <p class="hint" id="res-note" style="margin:0 0 10px"></p>
+        <div class="tablescroll"><table id="t-res"></table></div>
+      </div>
 
       <div class="card">
         <h2>Series grouping</h2>
@@ -409,7 +421,7 @@ tbody tr:nth-child(even){background:#F7F9FA}
 
       <div class="card">
         <h2>Owed by exited people</h2>
-        <p class="hint" style="margin:0 0 10px">Everything exited people still owe on the loans they took: principal and interest still to come on schedule, plus everything in default and the default interest on it. Totals for each group, not averages.</p>
+        <p class="hint" style="margin:0 0 10px">Everything exited people still owe on the loans they took: principal and interest still to come on schedule, plus everything in default and the default interest on it.</p>
         <div id="panel-exowed"></div>
       </div>
 
@@ -421,6 +433,18 @@ tbody tr:nth-child(even){background:#F7F9FA}
       <div class="card">
         <h2>Interest earned per participant</h2>
                 <div id="panel-ie"></div>
+      </div>
+
+      <div class="card">
+        <h2>Net interest per participant</h2>
+        <p class="hint" style="margin:0 0 10px">Running total, mean per participant: interest received on loans given less interest paid on loans taken, default interest included. Above zero a group takes in more interest than it pays. Across everyone it always adds up to zero, since every rupee of interest paid is received by someone.</p>
+        <div id="panel-ni"></div>
+      </div>
+
+      <div class="card">
+        <h2>Lenders’ net result per participant</h2>
+        <p class="hint" style="margin:0 0 10px">Running total, mean per participant: interest received on loans given less principal lost on exits, meaning principal in exit balances owed to them and not repaid. With the CSR reserve on, what the reserve has paid them on those exit balances is not counted as lost. Missed instalments on loans still running are not counted as lost.</p>
+        <div id="panel-lnr"></div>
       </div>
 
       <div class="card">
@@ -538,6 +562,7 @@ tbody tr:nth-child(even){background:#F7F9FA}
   <section class="view" id="view-compare">
     <div class="card">
       <h2>Comparison</h2>
+      <p class="scope">Totals for the whole scheme at the end of each run</p>
             <div class="tablescroll" id="compare-wrap"><table id="t-compare"></table></div>
       <div class="btn-row" style="margin-top:18px">
         <button type="button" class="btn-2" id="clear-scenarios">Clear comparison</button>
@@ -579,13 +604,18 @@ tbody tr:nth-child(even){background:#F7F9FA}
         long-term assets, if the two together covered it; otherwise long-term assets
         are untouched. A rating exit never touches them. Once exited, the pillow bank's
         cash and long-term assets together repay the exit balance, cash first)
+     4b anyone whose rating would fall below the rating needed to borrow this week pays this week's
+        unpaid instalments and everything overdue from cash and long-term assets, if the two cover it
      5b anyone above 4000 puts the difference into long-term assets, back to 1000
      6  the week's figures recorded for the charts
 
+     5a at the end of every CSR payout period (reserve on), lenders of exited borrowers are paid
+        the amount lent less what the borrower paid on that loan, once per loan
    MONEY IS CONSERVED. At any point, the sum of all pillow banks plus all
    long-term assets equals the sum of the starting balances plus every surplus
    ever drawn (net of sudden expenses, plus saving after them) plus the
-   interest long-term assets have earned.
+   interest long-term assets have earned, plus everything the CSR reserve has
+   paid in, less everything it has had back.
 
    AUDIT LOG: every change to a pillow bank goes through move(), which
    records the amount, the balance before and the balance after. Every
@@ -616,10 +646,14 @@ const DEFAULTS = {
   /* --- LONG-TERM ASSETS: at the end of the week, a pillow bank above ltaAbove is brought back down to
          ltaTo and the difference put into long-term assets earning ltaRate% a year (0 = off) --- */
   ltaAbove: 4000, ltaTo: 1000, ltaRate: 13,
+  /* use long-term assets in the week the rating would fall below the rating needed to borrow */
+  ltaCrOn:'yes',
 
-  /* --- CSR reserve: pays the lender loan amount / weeks for every missed instalment, repaid first.
-         It has no set size: the simulation measures how much it would have needed. --- */
-  resOn:'yes',
+  /* --- CSR RESERVE: real outside money. At the end of every payout period (csrMonths months; weeks
+         17, 35, 52, ... for 4 months) it pays the lender of every exited borrower, in one lump sum per loan,
+         the loan amount less everything the borrower paid on it (interest included). When the borrower
+         later repays their exit balance, the reserve takes back what it paid, and the lender gets the rest, which is the interest on the loan. --- */
+  csrOn:'no', csrMonths:4,
   /* --- NEW MEMBERS: off by default; when on, every exit is replaced by one new member the next week --- */
   joinOn:'yes',
   bias1CR:90, A_bias1:600,  B_bias1:400,  C_bias1:0,   D_bias1:300,  E_bias1:0,
@@ -632,7 +666,7 @@ const DEFAULTS = {
   borrowBelow: -1000,
 
   /* --- loans --- */
-  loanAmounts: '1000,2000,3000,4000,5000',
+  loanAmounts: '2000,3000,4000,5000',
 
   /* --- borrowing limit until a track record is built (empty = off) --- */
   trackRows: '[{"amt":2500,"x":4,"y":2}]',
@@ -658,6 +692,8 @@ const DEFAULTS = {
 
   /* --- exit: out of the scheme until everything owed is repaid --- */
   exitWeeks: 13, exitCR: 20, exitReturnCR: 45, exitOwe: 'overdue',
+  /* --- rating on clearing a default: coming out of default (everything overdue paid) lifts the rating to at least this (0 = off) --- */
+  clearToCR: 0,
 
   /* --- credit rating --- */
   crStart: 85, crCap: 100, crFloor: 0, riskyBelow: 75,
@@ -684,6 +720,10 @@ const DEFAULTS = {
 
 
 const FORM = [
+  { title:'CSR reserve', top:true, note:'Switch the reserve on or off to compare runs with and without it. When it is on, at the end of every payout period the reserve pays the lender on every loan of every borrower who is exited at that point, in one lump sum per loan: the amount lent less everything the borrower paid on that loan, interest included. So the lender gets back exactly what they lent. This is real money from outside the scheme: it goes into the lender\u2019s pillow bank, so they can lend it again. Each loan is paid on once. If the borrower later repays their exit balance, the reserve takes back what it paid, and the lender gets the rest, which is the interest on the loan.', fields:[
+    {k:'csrOn', l:'CSR reserve', t:'select', opts:[['no','Off'],['yes','On']], h:'Off by default, so the default results are without a reserve.'},
+    {k:'csrMonths', l:'Pays out every', t:'select', opts:[['1','month (weeks 4, 9, 13, 17, 22, 26, \u2026 52)'],['2','2 months (weeks 9, 17, 26, 35, 43, 52)'],['3','3 months (weeks 13, 26, 39, 52)'],['4','4 months (weeks 17, 35, 52)'],['6','6 months (weeks 26, 52)'],['12','year (week 52)']], h:'Default 4 months. Weeks shown are for the first year; the second year repeats them, so 4 months pays in weeks 17, 35, 52, 69, 87 and 104. Payouts fall at the end of the week, and a borrower who exits in a payout week counts at that payout.'}
+  ]},
   { title:'Population', fields:[
     {k:'perSubgroup', l:'Participants per archetype', t:'num', min:1, max:60, step:1, h:'5 gives 30 people per group, 150 in total.'},
     {k:'runs', l:'Repetitions to average', t:'num', min:1, max:50, step:1, h:'Runs the same settings several times and averages.'},
@@ -700,13 +740,14 @@ const FORM = [
     {k:'lendAbove', l:'Must lend above (\u20B9)', t:'num', min:0, max:1000000, step:100, h:'Above this, the spare cash has to be lent out.'},
     {k:'borrowBelow', l:'With nothing due, must borrow at or below (\u20B9)', t:'num', min:-1000000, max:0, step:100, h:'Anyone with an instalment due this week borrows as soon as paying it would take the pillow bank below \u20B90. Only someone with nothing due waits until the pillow bank is at or below this line.'}
   ]},
-  { title:'Long-term assets', note:'At the end of every week, anyone whose pillow bank is above the first line below puts the difference into long-term assets, bringing the pillow bank back down to the second line. Long-term assets earn interest every week and are kept separately from the pillow bank: they are not lent out and do not count toward the lending or borrowing lines. They are used for two things only. First, in the week someone would reach the exit period in default in a row, straight after the week’s income comes in: if their pillow bank’s cash plus their long-term assets cover that week’s instalments and everything overdue, they pay it all, the cash first and the rest straight from long-term assets to the lenders (a negative pillow bank is left as it is). They are out of default, stay in, and the week earns the rating points for paying and clearing. If the two together do not cover it, long-term assets are not touched and they exit. Long-term assets are never used to stop an exit because the rating fell below the exit rating. Second, once someone has exited, for either reason, they come back as soon as their pillow bank’s cash and long-term assets together cover the whole exit balance: the cash first, the rest straight from long-term assets to the lenders. People who have exited do not put money away.', fields:[
+  { title:'Long-term assets', note:'At the end of every week, anyone whose pillow bank is above the first line below puts the difference into long-term assets, bringing the pillow bank back down to the second line. Long-term assets earn interest every week and are kept separately from the pillow bank: they are not lent out and do not count toward the lending or borrowing lines. They are used for three things only. First, in the week someone would reach the exit period in default in a row, straight after the week’s income comes in: if their pillow bank’s cash plus their long-term assets cover that week’s instalments and everything overdue, they pay it all, the cash first and the rest straight from long-term assets to the lenders (a negative pillow bank is left as it is). They are out of default, stay in, and the week earns the rating points for paying and clearing. If the two together do not cover it, long-term assets are not touched and they exit. Long-term assets are never used to stop an exit because the rating fell below the exit rating. Second, in the week someone\u2019s rating would fall below the rating needed to borrow (50 by default; see Rating bands): once all the week\u2019s money has moved, if their pillow bank\u2019s cash plus long-term assets cover this week\u2019s unpaid instalments and everything overdue, they pay it all, the cash first and the rest from long-term assets, and the week scores as paying and clearing. If the two together do not cover it, long-term assets are not touched and the rating falls. This can be switched off below. Third, once someone has exited, for either reason, they come back as soon as their pillow bank’s cash and long-term assets together cover the whole exit balance: the cash first, the rest straight from long-term assets to the lenders. People who have exited do not put money away.', fields:[
     {k:'ltaAbove', l:'Put money away once the pillow bank is above (₹)', t:'num', min:0, max:1000000, step:500, h:'Default ₹4,000. Checked at the end of each week. 0 switches long-term assets off.'},
     {k:'ltaTo', l:'… bringing the pillow bank back down to (₹)', t:'num', min:0, max:1000000, step:500, h:'Default ₹1,000. Everything above this goes into long-term assets.'},
-    {k:'ltaRate', l:'Interest on long-term assets (% a year)', t:'num', min:0, max:100, step:0.5, h:'Default 13%. Added every week and compounded, so money left in for a full year grows by exactly this much.'}
+    {k:'ltaRate', l:'Interest on long-term assets (% a year)', t:'num', min:0, max:100, step:0.5, h:'Default 13%. Added every week and compounded, so money left in for a full year grows by exactly this much.'},
+    {k:'ltaCrOn', l:'Use long-term assets to stay able to borrow', t:'select', opts:[['yes','On'],['no','Off']], h:'On by default. In the week the rating would fall below the rating needed to borrow, long-term assets pay this week\u2019s unpaid instalments and everything overdue, if cash and long-term assets together cover it. Off: they are used only to avoid an exit and to repay an exit balance.'}
   ]},
   { title:'Loans', fields:[
-    {k:'loanAmounts', l:'Loan sizes available (\u20B9)', t:'text', h:'Comma separated. A borrower takes any one of these at random that lets them pay all of this week\u2019s instalments, leaving them at \u20B90 or above but below the lending line (with nothing due: above the borrowing line). If no lender can fund any size that fits, a smaller size is written only if it lets them pay at least one more instalment than they could without it; otherwise they take nothing and wait for next week.'},
+    {k:'loanAmounts', l:'Loan sizes available (\u20B9)', t:'text', h:'Comma separated. Default \u20B92,000 to \u20B95,000, with no \u20B91,000 loans; add 1000 to the list to bring them back. The smallest size is also the step lenders lend in. A borrower takes any one of these at random that lets them pay all of this week\u2019s instalments, leaving them at \u20B90 or above but below the lending line (with nothing due: above the borrowing line). If no lender can fund any size that fits, a smaller size is written only if it lets them pay at least one more instalment than they could without it; otherwise they take nothing and wait for next week.'},
     {k:'maxPrincipal', l:'Maximum total borrowing (\u20B9)', t:'num', min:1000, max:1000000, step:1000, h:'Across all open loans together, not per loan.'},
     {k:'tenure1', l:'Loan period \u2014 short (weeks)', t:'num', min:1, max:260, step:1, h:'Archetypes ending in 1 ask for this.'},
     {k:'tenure2', l:'Loan period \u2014 medium (weeks)', t:'num', min:1, max:260, step:1, h:'Archetypes ending in 2 ask for this.'},
@@ -732,7 +773,8 @@ const FORM = [
     {k:'crStart', l:'Opening rating', t:'num', min:0, max:1000, step:1, h:'Everyone starts here.'},
     {k:'crCap', l:'Highest possible rating', t:'num', min:0, max:1000, step:1, h:'The rating never goes above this.'},
     {k:'crFloor', l:'Lowest possible rating', t:'num', min:-1000, max:1000, step:1, h:'The rating never goes below this.'},
-    {k:'riskyBelow', l:'Borrower counts as risky below', t:'num', min:-1000, max:1000, step:1, h:'Cautious lenders refuse anyone under this. Risk-takers lend regardless.'}
+    {k:'riskyBelow', l:'Borrower counts as risky below', t:'num', min:-1000, max:1000, step:1, h:'Cautious lenders refuse anyone under this. Risk-takers lend regardless.'},
+    {k:'clearToCR', l:'Rating on clearing a default (at least)', t:'num', min:0, max:1000, step:1, h:'Default 0, off. The week someone pays everything overdue and comes out of default, their rating is lifted to this if it is lower. Does not apply on coming back from exit, which has its own rating.'}
   ]},
   { title:'Rating movement', table:'cr', note:'Each loan is scored by how that loan opened the week, in default or not, and what happened to it during the week. The scores of all of a person\u2019s loans are summed to give the week\u2019s rating move.' },
   { title:'Rating gained without borrowing', note:'The rating rises in any full week someone is not in default and owes nothing at all (no loan to repay, no exit balance) from start to end, plus more for every whole step of net lent. Net lent is the principal still owed to them on loans they have given, including loans whose borrowers have exited (the principal in those exit balances), less the principal they still owe on open loans; only whole steps count, so \u20B92,900 is two steps of \u20B91,000. The week they pay off their last loan, or come back from exit, does not count; the gain starts the week after. Long-term assets do not count. Capped at the highest possible rating.', fields:[
@@ -758,9 +800,6 @@ const FORM = [
     {k:'irRound', l:'When the rate steps up', t:'select', opts:[['full','Only after a full band has been lost'],['partial','As soon as the rating dips into a band']], h:'With a reference of 85, bands of 5 and a step of 2%: on a long loan with a 24% base, a rating of 83 pays 24% under the first choice (it has not yet lost a full 5 points) but 26% under the second. At 80 both pay 26%; at 78 the first pays 26% and the second 28%. Only new loans are affected.'},
     {k:'irPeriod', l:'Quoted rate is', t:'select', opts:[['year','per year'],['month','per month'],['term','one charge for the whole loan']], h:'Per year makes interest tiny on a loan of a few weeks. This changes results more than any other setting.'},
     {k:'irMode', l:'Interest charged on', t:'select', opts:[['reducing','balance outstanding'],['flat','original loan amount']], h:'Balance outstanding shrinks as the loan is repaid, so interest falls week by week. Original amount does not.'}
-  ]},
-  { title:'CSR reserve', note:'Measures how much CSR money a reserve would need, without changing anything in the simulation: lenders are paid only what borrowers actually pay. The measurement assumes that, whenever a borrower misses an instalment, the reserve would pay the lender the principal still unpaid divided by the instalments left in the loan\u2019s term, with no interest, counting everything the borrower has paid so far, interest included, as paying off principal and leaving out what the reserve already has out on the loan; and that it would keep paying the same way each week after a borrower exits, until the term would have ended. So it never has out on a loan more than the loan amount less everything the borrower has paid on it: on a ₹2,000 loan where ₹1,200 was paid before the default, it pays at most ₹800, so the lender gets back what they lent. Whatever the borrower later pays toward that default goes to the reserve first, until it has back what it paid plus the default interest on the part of the default it covered; anything after that goes to the lender. When an exit balance is repaid in one go, the reserve likewise has back what it paid, plus its share of the default interest in the balance. Most ever required is the size the reserve would have needed so it never ran dry.', fields:[
-    {k:'resOn', l:'Measure the CSR reserve needed', t:'select', opts:[['yes','On'],['no','Off']], h:'Measurement only: switching it off just hides the CSR reserve cards. Results are the same either way.'}
   ]}
 ];
 
@@ -787,7 +826,7 @@ function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(
 function nearestTenure(pref,list){let best=list[0];for(const t of list){const d=Math.abs(t-pref),b=Math.abs(best-pref);if(d<b||(d===b&&t<best))best=t;}return best;}
 const FMT0 = new Intl.NumberFormat('en-IN'), FMT2 = new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
 function rupees(n){const s=FMT0.format(Math.round(n));return '\u20B9'+s;}
-function rupees0(n){return (n<0?'\u2212':'')+'\u20B9'+FMT0.format(Math.abs(Math.round(n)));}
+function rupees0(n){const r=Math.round(n); return (r<0?'\u2212':'')+'\u20B9'+FMT0.format(Math.abs(r));}   /* round first, so -0.4 shows as ₹0, not −₹0 */
 /* rupees to the paisa, for the audit log, so the arithmetic can be checked */
 function rs2(n){
   let v=Math.round(n*100)/100; if(Math.abs(v)<0.005) v=0;
@@ -804,16 +843,17 @@ function ceil2(x){ return Math.ceil(x*100-1e-7)/100; }
 /* Loans are described by amount and the week they were taken - no internal
    numbers. One borrower takes at most one loan a week, so amount + week +
    the counterparty always identifies a loan uniquely. */
-/* WHAT THE CSR RESERVE PAYS PER WEEK on a loan: the principal still unpaid, counting everything the
-   borrower has paid so far (interest included) as paying off principal and leaving out what the reserve
-   already has out on the loan, divided by the instalments left in the loan's term (the missed one
-   included). coverRate is no longer used for this; it is kept for repayment plans. */
-function originalLoan(L){ let o=L; while(o && o.plan && o.planOf) o=o.planOf; return o||L; }
-function coverRate(L){ const o=originalLoan(L); return o.principal/o.tenure; }
-/* THE MOST THE CSR RESERVE MAY HAVE OUT ON A LOAN: the loan amount less everything the borrower has
-   paid on it so far, interest included. A ₹2,000 loan on which ₹1,200 was paid before the default can
-   draw at most ₹800 from the reserve, so the lender gets back the amount lent and no more. */
-function coverCap(L){ return Math.max(0, r2(L.principal - (L.bPaid||0))); }
+/* WHAT THE CSR RESERVE PAYS ON A LOAN whose borrower has exited: the loan amount less everything the
+   borrower has paid on it, interest included, and never more than the principal in the exit balance.
+   On a ₹2,000 loan where ₹1,200 was paid before the default it pays ₹800, so the lender gets back
+   exactly the amount lent. */
+function csrLump(d){ return r2(Math.max(0, Math.min(d.p, d.L.principal - (d.L.bPaid||0)))); }
+/* CSR PAYOUT WEEKS: the end of every csrMonths-month period, counted as a twelfth of 52 weeks per month
+   and rounded, so every year ends on a payout (4 months: weeks 17, 35, 52, 69, 87, 104). */
+function csrPayoutWeek(w, C){
+  const per = 52*C.csrMonths/12, k = Math.round(w/per);
+  return k>=1 && Math.round(k*per)===w;
+}
 function loanTag(L){ return L.plan ? 'the repayment plan from week '+L.week+' (for '+loanTag(L.planOf)+')' : 'the '+rupees0(L.principal)+' loan made in week '+L.week; }
 function plural(n,w){ return n+' '+w+(n===1?'':'s'); }
 
@@ -855,8 +895,10 @@ function structured(raw){
   C.freezeWeeks = Math.max(0, Math.round(C.freezeWeeks));
   C.exitOwe = ['principal','overdue','growing'].includes(String(raw.exitOwe)) ? String(raw.exitOwe) : 'principal';
   C.noMax = Math.max(0, Math.round(C.noMax));
-  C.resOn = String(raw.resOn)==='yes';
+  C.csrOn = String(raw.csrOn)==='yes';
+  C.csrMonths = Math.max(1, Math.round(C.csrMonths));
   C.joinOn = String(raw.joinOn)==='yes';
+  C.ltaCrOn = String(raw.ltaCrOn)==='yes';
   /* long-term assets: a weekly rate that compounds to exactly ltaRate% over 52 weeks */
   C.ltaWeekly = Math.pow(1 + Math.max(0,C.ltaRate)/100, 1/52) - 1;  return C;
 }
@@ -903,7 +945,7 @@ function netLentOf(p, people){
   people = people || p._all || [];
   let s=0;
   for(const L of p.given) if(L.open) s+=L.outstanding;
-  for(const q of people) for(const d of (q.exitDebts||[])) if(d.lId===p.id) s+=d.p;
+  for(const q of people) for(const d of (q.exitDebts||[])) if(d.lId===p.id) s+=d.p-(d.resOwed||0);   /* less what the CSR reserve has paid them */
   for(const L of p.loans) if(L.open) s-=L.outstanding;
   return r2(s);
 }
@@ -1015,6 +1057,22 @@ function trackStatus(p, w, C){
   }
   return {cap:Infinity, row:null, i:C.track.length, count:null, blocked:null};
 }
+/* RATING POINTS FOR ONE LOAN THIS WEEK, by whether the loan opened the week in default and what happened
+   to it: paid, missed (miss), or how much of its default was cleared. null if it scores nothing. Used for the
+   week's rating move in stage 5, and earlier in the week to see whether the rating is about to fall below
+   the rating needed to borrow (stage 4b). */
+function loanScore(L, miss, C){
+  const inDef=L.def0>EPS, paid=!!L.paidWk;
+  if(!paid && !miss && !inDef) return null;
+  if(!inDef) return miss ? {x:-C.crMissClean, txt:'a missed instalment'} : {x:C.crPaidClean, txt:'an instalment paid on time'};
+  if(miss) return {x:-C.crMissDef, txt:'a missed instalment while already in default'};
+  const f=Math.min(L.defPaidWeek||0, L.def0)/L.def0;
+  const t=C.clearTiers.find(y=>f >= y.frac - 1e-6);
+  if(t) return {x:t.pts, txt:(paid?'paying the instalment and clearing ':'clearing ')+Math.round(t.frac*100)+'% of the default', tier:Math.round(t.frac*100)};
+  if(paid) return {x:C.crPaidDef, txt:'paying the instalment while in default'};
+  if(C.crIdleDef) return {x:-C.crIdleDef, txt:'a week in default with nothing paid'};
+  return null;
+}
 function crAdd(p, pts, C){
   p.cr = Math.max(C.crFloor, Math.min(C.crCap, p.cr + pts));
 }
@@ -1037,8 +1095,8 @@ function netSheet(p){
 }
 
 /* ================= the engine ================= */
-const ACC=['resPen','resPenWeek','resExitCover','resPaidWeek','resBackWeek','yieldWeek','resPaid','resBack','resN','yieldCum','resOut','resPeak','resInExit','resInDefault','woPUnpaid','penaltyWeek','made','madeValue','blocked','blockedCR','blockedCap','blockedCeil','blockedNO','blockedWO','waited','unfunded','unfundedValue','cumPaid','cumEarned','outstanding','behind','arrearsP','defaultOwed','penaltyCum','netTotal','writtenOff','writtenOffP','writtenOffLoans','woWeek','savedWeek','savedCum','barred','exitedN','exitedOwed','exitedEver','exitedP','blockedEX','frozenN','frozenP','cantEX','cantFR','cantCR','cantNO','cantCAP','cantAMT','ltaTotal','ltaIntCum','ltaInCum','ltaOutCum','ltaWdN','ltaExitN','ltaExitOut'];
-const BYF=['pb','cr','def','lock','ip','ie','la','wop','nb','dout','no','wol','spells','wkdef','exited','exOwed','lta','ltaInt','n'];
+const ACC=['resPaidWeek','resBackWeek','resPaid','resBack','resN','resLoans','resOut','resPeak','exitedPL','woPUnpaid','penaltyWeek','made','madeValue','blocked','blockedCR','blockedCap','blockedCeil','blockedNO','blockedWO','waited','unfunded','unfundedValue','cumPaid','cumEarned','outstanding','behind','arrearsP','defaultOwed','penaltyCum','netTotal','writtenOff','writtenOffP','writtenOffLoans','woWeek','savedWeek','savedCum','barred','exitedN','exitedOwed','exitedEver','exitedP','blockedEX','frozenN','frozenP','cantEX','cantFR','cantCR','cantNO','cantCAP','cantAMT','ltaTotal','ltaIntCum','ltaInCum','ltaOutCum','ltaWdN','ltaExitN','ltaExitOut','ltaCrN','ltaCrOut'];
+const BYF=['ni','lnr','pb','cr','def','lock','ip','ie','la','wop','nb','dout','no','wol','spells','wkdef','exited','exOwed','lta','ltaInt','n'];
 const newBy=()=>{const o={}; BYF.forEach(f=>o[f]=0); return o;};
 
 function createRun(C, seed, keepDetail){
@@ -1063,13 +1121,9 @@ function createRun(C, seed, keepDetail){
     p.pb = p.openPb = (lo===hi) ? lo : ri(S.rng, lo, hi);
     S.openTotal += p.pb;
   }
-  /* THE CSR RESERVE, MEASURED ONLY. It never moves any money: lenders are paid only what borrowers
-     actually pay. It records what such a reserve WOULD have paid lenders (for each missed instalment,
-     and each week after an exit, the unpaid principal spread over the weeks left in the term, never more
-     in all than the loan amount less what the borrower has paid on it) and what it would have had back out of what
-     borrowers later pay (the reserve is repaid first, with default interest on what it covered), so the results can show how
-     much CSR money it would need. Nothing else in the simulation depends on it. */
-  S.res = { shadow:C.resOn, paidOut:0, paidN:0, back:0, peak:0, yieldCum:0, exitCover:0, penEarned:0 };
+  /* THE CSR RESERVE: what it has paid lenders (real money in from outside the scheme), what it has had back
+     from borrowers who repaid their exit balance (money out again), and the most it ever had out at once. */
+  S.res = { paidOut:0, paidN:0, back:0, peak:0, log:{} };   /* log: one entry per payout week {paid, n, back} */
   return S;
 }
 
@@ -1117,7 +1171,7 @@ function stepWeek(S){
   }
   const LOGCAP = 200000;
   const RES = S.res;
-  let resPaidWeek = 0, resBackWeek = 0, yieldWeek = 0, resPenWeek = 0;
+  let resPaidWeek = 0, resBackWeek = 0;
   /* structured log entries {w, txt, kind, amt?, before?, bal?} */
   const note = S.keepDetail
     ? (p,txt,x)=>{ if(p.log.length<LOGCAP) p.log.push(Object.assign({w,txt,kind:'info'},x||{})); }
@@ -1230,8 +1284,6 @@ function stepWeek(S){
     L.penSpell=r2((L.penSpell||0)+pen); L.spellWeeks=(L.spellWeeks||0)+1;
     idx[L.bId].penCharged=r2(idx[L.bId].penCharged+pen); idx[L.lId].penAccrued=r2(idx[L.lId].penAccrued+pen);
     idx[L.bId].penWeekCharged=r2(idx[L.bId].penWeekCharged+pen); idx[L.lId].penWeekAccrued=r2(idx[L.lId].penWeekAccrued+pen);
-    /* CSR reserve (measured only): the part of the default it has covered earns default interest for the reserve */
-    if(RES.shadow){ const R=r2((L.shOwed||0)+(L.shPen||0)); if(R>EPS){ const sp=r2(Math.min(pen, R*rate/100)); if(sp>EPS) L.shPen=r2((L.shPen||0)+sp); } }
     L.def0=r2(L.arrP+L.arrI);
     idx[L.bId].def0+=L.def0;
     if(S.keepDetail){
@@ -1301,7 +1353,7 @@ function stepWeek(S){
         const l = idx[L.lId];
         const forced = (p.pb-total) < 0;
         L.outstanding = r2(L.outstanding - d.pDue); L.paidP = r2((L.paidP||0) + d.pDue); L.paidN = (L.paidN||0) + 1;
-        L.bPaid = r2((L.bPaid||0) + total);   /* everything paid on the loan, for the CSR reserve's cap */
+        L.bPaid = r2((L.bPaid||0) + total);   /* everything paid on the loan, interest included: the CSR payout is the amount lent less this */
         move(p, -total, 'Paid instalment '+d.no+' of '+L.tenure+' on '+loanTag(L)+' to '+l.name+', '+rs2(total)+splitTxt([[d.pDue,'principal'],[d.iDue,'interest']])+'.'+
           (forced?' Paid despite the shortfall.':''), 'paid');
         move(l, total, (L.writtenOff?'Recovered on a written-off loan: ':'')+'Received instalment '+d.no+' of '+L.tenure+' on '+loanTag(L)+' from '+p.name+', '+rs2(total)+splitTxt([[d.pDue,'principal'],[d.iDue,'interest']])+'.', 'received');
@@ -1367,15 +1419,6 @@ function stepWeek(S){
       const lParts = splitTxt([[payPen,'default interest'],[r2(payI-payPen),'missed interest'],[payP,'principal']]);
       const payParts = lParts;
       L.bPaid=r2((L.bPaid||0)+pay);
-      /* CSR reserve (measured only): this payment repays the reserve first, what it put out on this
-         loan and then the default interest on it; anything after that goes to the lender */
-      if(RES.shadow && (L.shPaid||0)>EPS){
-        const sr=r2(Math.min(pay, L.shOwed||0));
-        if(sr>EPS){ L.shOwed=r2(L.shOwed-sr); RES.back=r2(RES.back+sr); resBackWeek=r2(resBackWeek+sr); }
-        const sp=r2(Math.min(r2(pay-sr), L.shPen||0));
-        if(sp>EPS){ L.shPen=r2(L.shPen-sp); RES.penEarned=r2(RES.penEarned+sp); resPenWeek=r2(resPenWeek+sp); }
-        const y=r2(pay-sr-sp); if(y>EPS){ RES.yieldCum=r2(RES.yieldCum+y); yieldWeek=r2(yieldWeek+y); }
-      }
       move(p, -pay, lead+loanTag(L)+' to '+l.name+', '+rs2(pay)+payParts+'.'+
         (full ? ' In default since week '+spellFrom+' ('+plural(spellWks,'week')+'); it cost '+rs2(spellCost)+' in default interest.'
               : ' Left in default: '+arrSplit(L)+'.'), 'arrears');
@@ -1422,14 +1465,6 @@ function stepWeek(S){
         {kind:'missed', bal:p.pb, loanId:L.id, missAmt:total, cause:missShort(p,total)+' '+missCause(p)});
       note(l,'Not received: instalment '+d.no+' of '+L.tenure+' on '+loanTag(L)+', owed to you by '+p.name+': '+rs2(total)+
         '. Total arrears owed to you on this loan: '+arrSplit(L)+'.', {kind:'notreceived', bal:l.pb});
-      /* CSR RESERVE (measured only): what it would pay the lender for this missed instalment: principal
-         still unpaid (loan amount less everything paid, interest included, less what the reserve already
-         has out on the loan) divided by the instalments left in the term, this one included */
-      if(RES.shadow){
-        const cv = r2(Math.max(0, Math.min(Math.max(0, coverCap(L) - (L.shOwed||0)) / Math.max(1, L.schedLeft), L.outstanding - (L.shOwed||0))));   /* never more out than the principal still owed */
-        if(cv>EPS){ L.shOwed=r2((L.shOwed||0)+cv); L.shPaid=r2((L.shPaid||0)+cv);
-          RES.paidOut=r2(RES.paidOut+cv); RES.paidN++; resPaidWeek=r2(resPaidWeek+cv); }
-      }
       L.schedLeft--;
     }
     dues.delete(p.id);
@@ -1438,32 +1473,12 @@ function stepWeek(S){
   for(const p of people){ p.onTimeThisWeek = 0; p.recoveredThisWeek = 0; p.wasBorrower = false; p.borrowOutcome = ''; }
   for(const p of people) p.owedAtStart = owedNow(p);
 
-  /* ---- STAGE 2-LTA: LONG-TERM ASSETS, THE ONLY WITHDRAWAL ----
-     Someone already in default who would reach exitWeeks in default in a row this week, and so
-     exit, can stay in only by paying this week's instalments AND everything overdue. After the
-     week's income has come in and before anything else is paid:
-       - if a positive pillow bank plus long-term assets cover all of it, they pay it now: the
-         pillow bank's cash first, the rest straight from long-term assets to the lenders. A
-         negative pillow bank is left as it is; long-term assets never go to fill it. They are
-         out of default and stay in, and the week scores as paying and clearing.
-       - if not, long-term assets are not touched at all, and (unless the week's payments clear
-         the default some other way) they exit at the end of the week.
-     Long-term assets are not used to stop an exit because the rating fell below the exit rating.
-     Once exited, they count toward repaying the exit balance (see COMING BACK in stage 5). */
-  for(const p of people){
-    if(p.exited || !(C.exitWeeks>0) || !(p.lta>EPS) || !(arrearsOf(p)>EPS) || p.defStreak+1 < C.exitWeeks) continue;
-    const list = dues.get(p.id) || [];
-    const dueNow=r2(dueTotal(p.id)), overdue=r2(arrearsOf(p)), need=r2(dueNow+overdue);
-    const cash=r2(Math.max(0,p.pb)), wk=p.defStreak+1;
-    if(need <= cash+EPS) continue;                                   /* the pillow bank covers it: paid the usual way */
-    if(cash + p.lta < need - EPS){
-      note(p,'This would be week '+wk+' in default in a row, so they will exit unless the default is cleared. Staying in needs '+rs2(need)+(dueNow>EPS ? ' ('+rs2(dueNow)+' of instalments due this week + '+rs2(overdue)+' overdue)' : ' overdue')+'; the pillow bank ('+rs2(p.pb)+') and long-term assets ('+rs2(p.lta)+') together do not cover it, so long-term assets are not touched.', {kind:'lta'});
-      continue;
-    }
-    const fromPb=cash, fromLta=r2(need-cash);
-    note(p,'This would be week '+wk+' in default in a row, so they would exit. To stay in they pay '+(dueNow>EPS?'this week’s instalments ('+rs2(dueNow)+') and ':'')+'everything overdue ('+rs2(overdue)+'): '+
-      (fromPb>EPS ? rs2(fromPb)+' from the pillow bank and ' : '')+rs2(fromLta)+' straight from long-term assets.', {kind:'lta'});
-    let pbLeft=fromPb, ltaUsed=0;
+  /* PAY EVERYTHING FROM CASH AND LONG-TERM ASSETS: this week's unpaid instalments, then everything
+     overdue, oldest loan first. The pillow bank's positive cash goes first, the rest comes straight from
+     long-term assets to the lenders; a negative pillow bank is left as it is. Only called once it is
+     known that cash plus long-term assets cover the whole amount. Returns what came from long-term assets. */
+  const ltaClearAll = p => {
+    let pbLeft=r2(Math.max(0,p.pb)), ltaUsed=0;
     /* pay one amount to a lender: the pillow bank's cash first, then long-term assets */
     const payOut = (amt, l, what, lTxt, kind) => {
       const a=r2(Math.min(amt, pbLeft)), b=r2(amt-a);
@@ -1473,7 +1488,7 @@ function stepWeek(S){
       move(l, amt, lTxt, 'received');
     };
     /* 1. this week's instalments */
-    for(const d of list){
+    for(const d of (dues.get(p.id) || [])){
       const L=d.L, l=idx[L.lId], total=r2(d.pDue+d.iDue);
       L.outstanding=r2(L.outstanding-d.pDue); L.paidP=r2((L.paidP||0)+d.pDue); L.paidN=(L.paidN||0)+1; L.bPaid=r2((L.bPaid||0)+total);
       payOut(total, l, 'Paid instalment '+d.no+' of '+L.tenure+' on '+loanTag(L)+' to '+l.name+', '+rs2(total)+splitTxt([[d.pDue,'principal'],[d.iDue,'interest']]),
@@ -1489,13 +1504,6 @@ function stepWeek(S){
       const l=idx[L.lId], payI=r2(L.arrI), payP=r2(L.arrP), payPen=r2(Math.min(payI, L.arrPen||0));
       const spellCost=L.penSpell||0, spellWks=L.spellWeeks||0, spellFrom=L.spellStart, back=L.arrN;
       L.bPaid=r2((L.bPaid||0)+owed);
-      if(RES.shadow && (L.shPaid||0)>EPS){
-        const sr=r2(Math.min(owed, L.shOwed||0));   /* the reserve first, then its default interest, then the lender */
-        if(sr>EPS){ L.shOwed=r2(L.shOwed-sr); RES.back=r2(RES.back+sr); resBackWeek=r2(resBackWeek+sr); }
-        const sp=r2(Math.min(r2(owed-sr), L.shPen||0));
-        if(sp>EPS){ L.shPen=r2(L.shPen-sp); RES.penEarned=r2(RES.penEarned+sp); resPenWeek=r2(resPenWeek+sp); }
-        const y=r2(owed-sr-sp); if(y>EPS){ RES.yieldCum=r2(RES.yieldCum+y); yieldWeek=r2(yieldWeek+y); }
-      }
       L.penPaid=r2((L.penPaid||0)+payPen); L.outstanding=r2(L.outstanding-payP); L.paidP=r2((L.paidP||0)+payP);
       L.arrP=0; L.arrI=0; L.arrPen=0; L.arrN=0; L.penSpell=0; L.spellWeeks=0; L.spellStart=undefined;
       L.defPaidWeek=r2((L.defPaidWeek||0)+owed); p.recoveredThisWeek+=back;
@@ -1505,7 +1513,35 @@ function stepWeek(S){
       l.interestEarned=r2(l.interestEarned+payI); p.interestPaid=r2(p.interestPaid+payI); S.cumPaid+=payI; S.cumEarned+=payI;
     }
     for(const L of p.loans) if(L.open && L.outstanding<=EPS && L.arrP+L.arrI<=EPS){ L.outstanding=0; L.open=false; closeNotes(p,L); }
-    p.ltaOut=r2(p.ltaOut+ltaUsed); p.ltaWd++; S.ltaOut=r2(S.ltaOut+ltaUsed); S.ltaWdN++;
+    if(ltaUsed>EPS){ p.ltaOut=r2(p.ltaOut+ltaUsed); p.ltaWd++; S.ltaOut=r2(S.ltaOut+ltaUsed); S.ltaWdN++; }
+    return ltaUsed;
+  };
+
+  /* ---- STAGE 2-LTA: LONG-TERM ASSETS, TO AVOID AN EXIT (see also stage 4b) ----
+     Someone already in default who would reach exitWeeks in default in a row this week, and so
+     exit, can stay in only by paying this week's instalments AND everything overdue. After the
+     week's income has come in and before anything else is paid:
+       - if a positive pillow bank plus long-term assets cover all of it, they pay it now: the
+         pillow bank's cash first, the rest straight from long-term assets to the lenders. A
+         negative pillow bank is left as it is; long-term assets never go to fill it. They are
+         out of default and stay in, and the week scores as paying and clearing.
+       - if not, long-term assets are not touched at all, and (unless the week's payments clear
+         the default some other way) they exit at the end of the week.
+     Long-term assets are not used to stop an exit because the rating fell below the exit rating.
+     Once exited, they count toward repaying the exit balance (see COMING BACK in stage 5). */
+  for(const p of people){
+    if(p.exited || !(C.exitWeeks>0) || !(p.lta>EPS) || !(arrearsOf(p)>EPS) || p.defStreak+1 < C.exitWeeks) continue;
+    const dueNow=r2(dueTotal(p.id)), overdue=r2(arrearsOf(p)), need=r2(dueNow+overdue);
+    const cash=r2(Math.max(0,p.pb)), wk=p.defStreak+1;
+    if(need <= cash+EPS) continue;                                   /* the pillow bank covers it: paid the usual way */
+    if(cash + p.lta < need - EPS){
+      note(p,'This would be week '+wk+' in default in a row, so they will exit unless the default is cleared. Staying in needs '+rs2(need)+(dueNow>EPS ? ' ('+rs2(dueNow)+' of instalments due this week + '+rs2(overdue)+' overdue)' : ' overdue')+'; the pillow bank ('+rs2(p.pb)+') and long-term assets ('+rs2(p.lta)+') together do not cover it, so long-term assets are not touched.', {kind:'lta'});
+      continue;
+    }
+    const fromPb=cash, fromLta=r2(need-cash);
+    note(p,'This would be week '+wk+' in default in a row, so they would exit. To stay in they pay '+(dueNow>EPS?'this week’s instalments ('+rs2(dueNow)+') and ':'')+'everything overdue ('+rs2(overdue)+'): '+
+      (fromPb>EPS ? rs2(fromPb)+' from the pillow bank and ' : '')+rs2(fromLta)+' straight from long-term assets.', {kind:'lta'});
+    const ltaUsed = ltaClearAll(p);
     note(p,'Every default cleared, so they stay in the scheme. '+rs2(ltaUsed)+' came from long-term assets; '+rs2(p.lta)+' left.', {kind:'lta'});
   }
   /* WHO HAS TO BORROW. With an instalment due this week: anyone whose pillow bank would go
@@ -1667,6 +1703,35 @@ function stepWeek(S){
 
   /* ---- STAGE 4: REPAYMENT FOR BORROWERS ---- */
   settle(shuffle(people.slice(), rng));
+  /* ---- STAGE 4b: LONG-TERM ASSETS, TO STAY ABLE TO BORROW ----
+     All the week's money has now moved. For anyone rated at or above the rating needed to borrow
+     (crNoLoan), work out the rating move this week will bring, exactly as stage 5 will score it, with
+     every instalment still unpaid counted as missed. If that would take the rating below crNoLoan,
+     and their positive pillow bank plus long-term assets cover this week's unpaid instalments and
+     everything overdue, they pay all of it now: the cash first, the rest straight from long-term
+     assets to the lenders. The week then scores as paying and clearing. If the two together do not
+     cover it, long-term assets are not touched. */
+  if(C.ltaCrOn) for(const p of people){
+    if(p.exited || !(p.lta>EPS) || p.cr < C.crNoLoan) continue;
+    const dueNow=r2(dueTotal(p.id)), overdue=r2(arrearsOf(p)), need=r2(dueNow+overdue);
+    if(need<=EPS) continue;
+    const unpaid=new Set((dues.get(p.id)||[]).map(d=>d.L));
+    let mv=0; for(const L of p.loans){ const sc=loanScore(L, unpaid.has(L), C); if(sc) mv+=sc.x; }
+    mv=Math.round(mv*1000)/1000;
+    const after=Math.max(C.crFloor, Math.min(C.crCap, p.cr+mv));
+    if(after >= C.crNoLoan) continue;
+    const cash=r2(Math.max(0,p.pb));
+    const owes=(dueNow>EPS?'this week\u2019s unpaid instalments ('+rs2(dueNow)+')'+(overdue>EPS?' and ':''):'')+(overdue>EPS?'everything overdue ('+rs2(overdue)+')':'');
+    if(cash + p.lta < need - EPS){
+      note(p,'The rating would fall from '+n1(p.cr)+' to '+n1(after)+' this week, below the '+C.crNoLoan+' needed to borrow. Staying at '+C.crNoLoan+' or above needs '+rs2(need)+' for '+owes+'; the pillow bank ('+rs2(p.pb)+') and long-term assets ('+rs2(p.lta)+') together do not cover it, so long-term assets are not touched.', {kind:'lta'});
+      continue;
+    }
+    note(p,'The rating would fall from '+n1(p.cr)+' to '+n1(after)+' this week, below the '+C.crNoLoan+' needed to borrow. To avoid it they pay '+owes+': '+
+      (cash>EPS ? rs2(Math.min(cash,need))+' from the pillow bank and ' : '')+rs2(r2(need-Math.min(cash,need)))+' straight from long-term assets.', {kind:'lta'});
+    const used = ltaClearAll(p);
+    if(used>EPS){ S.ltaCrN=(S.ltaCrN||0)+1; S.ltaCrOut=r2((S.ltaCrOut||0)+used); }
+    note(p,'Everything due and overdue is paid. '+rs2(used)+' came from long-term assets; '+rs2(p.lta)+' left.', {kind:'lta'});
+  }
   if(S.keepDetail) for(const p of people){
     const reg = C.cat[p.cat].regularise;
     for(const L of p.loans){
@@ -1691,21 +1756,11 @@ function stepWeek(S){
     let nowDef = arrearsOf(p) >EPS || (p.exited && (p.exitBal||0) > EPS);   /* an unpaid exit balance counts as default */
     const parts=[], pts=[], tiers=[];
     for(const L of p.loans){
-      const inDef=L.def0>EPS, paid=!!L.paidWk, miss=!!L.missWk;
-      if(!paid && !miss && !inDef) continue;
-      let x=0, txt='';
-      if(!inDef){ if(miss){ x=-C.crMissClean; txt='a missed instalment'; } else { x=C.crPaidClean; txt='an instalment paid on time'; } }
-      else if(miss){ x=-C.crMissDef; txt='a missed instalment while already in default'; }
-      else {
-        const f=Math.min(L.defPaidWeek||0, L.def0)/L.def0;
-        const t=C.clearTiers.find(y=>f >= y.frac - 1e-6);
-        if(t){ x=t.pts; txt=(paid?'paying the instalment and clearing ':'clearing ')+Math.round(t.frac*100)+'% of the default'; tiers.push(Math.round(t.frac*100)); }
-        else if(paid){ x=C.crPaidDef; txt='paying the instalment while in default'; }
-        else if(C.crIdleDef){ x=-C.crIdleDef; txt='a week in default with nothing paid'; }
-        else continue;
-      }
-      pts.push(x);
-      parts.push((x>=0?'+':'\u2212')+Math.abs(x)+' for '+txt+' on '+loanTag(L));
+      const sc = loanScore(L, !!L.missWk, C);
+      if(!sc) continue;
+      if(sc.tier!==undefined) tiers.push(sc.tier);
+      pts.push(sc.x);
+      parts.push((sc.x>=0?'+':'\u2212')+Math.abs(sc.x)+' for '+sc.txt+' on '+loanTag(L));
     }
     const sgn = x => (x>=0?'+':'\u2212')+Math.abs(Math.round(x*1000)/1000);
     const total = pts.reduce((a,x)=>a+x,0);
@@ -1768,42 +1823,33 @@ function stepWeek(S){
       p.exitAge=(p.exitAge||0)+1;
       const rate=defRateFor(p.exitAge,C); let add=0;
       for(const d of p.exitDebts){ const inc=r2((d.p+d.x)*rate/100); d.x=r2(d.x+inc); add=r2(add+inc);
-        if(RES.shadow){ const R=r2((d.shRp||0)+(d.shCov||0)+(d.shPen||0)); const sp=r2(Math.min(inc, R*rate/100)); if(sp>EPS) d.shPen=r2((d.shPen||0)+sp); }
         idx[d.lId].penAccrued=r2(idx[d.lId].penAccrued+inc); }
       p.penCharged=r2(p.penCharged+add); S.penaltyCum+=add; p.exitBal=r2(p.exitBal+add);
       if(S.keepDetail && add>EPS) note(p,'Default interest on the exit balance: '+rs2(add)+' ('+rate.toFixed(2)+'%). Exit balance now '+rs2(p.exitBal)+'.',{kind:'penalty'});
     }
-    /* CSR RESERVE AFTER EXIT (measured only): for every week left on a closed loan's original term,
-       the reserve would pay the lender the principal still unpaid (loan amount less everything the
-       borrower paid, less what the reserve already has out) divided by the weeks left, so the last week
-       pays whatever is left. Nothing actually moves. */
-    if(p.exited && RES.shadow){
-      for(const d of p.exitDebts){
-        if(!(d.weeksLeft>0)) continue;
-        const left=r2(Math.min(d.p, d.capP)-(d.shRp||0)-(d.shCov||0));   /* never past the loan amount less what the borrower paid */
-        const sa = left>EPS ? r2(d.weeksLeft<=1 ? left : left/d.weeksLeft) : 0;
-        if(sa>EPS){ d.shCov=r2((d.shCov||0)+sa); RES.paidOut=r2(RES.paidOut+sa); RES.paidN++; RES.exitCover=r2(RES.exitCover+sa); resPaidWeek=r2(resPaidWeek+sa); }
-        d.weeksLeft--;
-      }
-    }
     /* COMING BACK: the whole exit balance is repaid in one go, as soon as the pillow bank's cash and
        long-term assets together cover it: the pillow bank's cash first, the rest straight from
        long-term assets to the lenders (a negative pillow bank is left as it is). Each lender receives
-       their share at once. The measured reserve has back whatever it would have paid on these loans. */
+       their share at once. Where the CSR reserve has already paid the lender on a loan, the reserve takes
+       back what it paid, and the lender gets the rest, which is the interest on the loan. */
     const owedNowToReturn = !p.exited ? 0 : (p.exitBal||0);
     if(p.exited && Math.max(0,p.pb) + (p.lta||0) - owedNowToReturn >= -1e-9){
       let pbLeft = r2(Math.min(Math.max(0,p.pb), owedNowToReturn)), ltaUsed = 0;
       for(const d of (p.exitDebts||[])){
-        if(RES.shadow){ const sb=r2((d.shRp||0)+(d.shCov||0)); if(sb>EPS){ RES.back=r2(RES.back+sb); resBackWeek=r2(resBackWeek+sb); }
-          const spn=r2(Math.min(d.shPen||0, d.x)); if(spn>EPS){ RES.penEarned=r2(RES.penEarned+spn); resPenWeek=r2(resPenWeek+spn); } }
         const amt=r2(d.p+d.x); if(amt<=EPS) continue; const l=idx[d.lId];
         const fromPb=r2(Math.min(amt, pbLeft)), fromLta=r2(amt-fromPb); pbLeft=r2(pbLeft-fromPb);
         const what='Repaid the exit balance owed to '+l.name+' on '+loanTag(d.L)+': '+rs2(amt)+splitTxt([[d.p,'principal'],[d.x,'interest']]);
         if(fromPb>EPS) move(p,-fromPb,what+(fromLta>EPS?' ('+rs2(fromPb)+' of it from the pillow bank)':'')+'.','arrears');
         if(fromLta>EPS){ p.lta=r2(p.lta-fromLta); ltaUsed=r2(ltaUsed+fromLta);
           note(p, what+' ('+(fromPb>EPS?'the other ':'')+rs2(fromLta)+' straight from long-term assets, now '+rs2(p.lta)+').', {kind:'lta', ltaAmt:-fromLta}); }
-        move(l,amt,'Recovered on a written-off loan: '+p.name+' repaid their exit balance on '+loanTag(d.L)+', '+rs2(amt)+splitTxt([[d.p,'principal'],[d.x,'interest']])+'.','received');
-        l.woRecovered=r2(l.woRecovered+amt);
+        const toRes=r2(Math.min(amt, d.resOwed||0)), toL=r2(amt-toRes);
+        if(toRes>EPS){ if(RES.log[d.resWeek]) RES.log[d.resWeek].back = r2(RES.log[d.resWeek].back + toRes);   /* repaid against the payout it came from */
+          RES.back=r2(RES.back+toRes); resBackWeek=r2(resBackWeek+toRes); d.resOwed=r2(d.resOwed-toRes); p.resRepaid=r2((p.resRepaid||0)+toRes);
+          note(p, rs2(toRes)+' of this went back to the CSR reserve, which paid '+l.name+' that amount in week '+d.resWeek+'.', {kind:'reserve'}); }
+        if(toL>EPS) move(l,toL,'Recovered on a written-off loan: '+p.name+' repaid their exit balance on '+loanTag(d.L)+', '+rs2(amt)+splitTxt([[d.p,'principal'],[d.x,'interest']])+
+          (toRes>EPS ? '; '+rs2(toRes)+' of it went back to the CSR reserve, which paid you that in week '+d.resWeek+', and you receive the other '+rs2(toL) : '')+'.','received');
+        else if(toRes>EPS) note(l, p.name+' repaid their exit balance on '+loanTag(d.L)+'; all of it ('+rs2(toRes)+') went back to the CSR reserve, which paid you that in week '+d.resWeek+'.', {kind:'reserve'});
+        l.woRecovered=r2(l.woRecovered+toL);
         if(d.x>EPS){ l.interestEarned=r2(l.interestEarned+d.x); p.interestPaid=r2(p.interestPaid+d.x); S.cumPaid+=d.x; S.cumEarned+=d.x; }
       }
       if(ltaUsed>EPS){ p.ltaOut=r2(p.ltaOut+ltaUsed); p.ltaWd++; S.ltaOut=r2(S.ltaOut+ltaUsed); S.ltaWdN++; S.ltaExitN=(S.ltaExitN||0)+1; S.ltaExitOut=r2((S.ltaExitOut||0)+ltaUsed); }
@@ -1828,20 +1874,61 @@ function stepWeek(S){
           S.woTotal = r2(S.woTotal + lost); S.woP = r2(S.woP + L.outstanding); S.woLoans++; woWeekTotal = r2(woWeekTotal + lost);
         }
         const dp = r2(L.outstanding), dx = C.exitOwe==='principal' ? 0 : r2(L.arrI + remIntSched(L));
-        /* weeksLeft: instalments not yet due when the loan closed; the measured CSR reserve would keep
-           paying the lender loan amount / weeks on each of them, as if each were missed */
-        p.exitDebts.push({L, lId:L.lId, p:dp, x:dx, weeksLeft:(dp>EPS ? Math.max(1,L.schedLeft) : Math.max(0,L.schedLeft)), shRp:r2(L.shOwed||0), shPen:r2(L.shPen||0), shCov:0, capP:coverCap(L)}); p.exitBal = r2(p.exitBal + dp + dx);
-        L.shOwed = 0; L.shPen = 0;
+        /* resDone: the CSR reserve has made its one payout on this loan; resOwed: what it is still owed back */
+        p.exitDebts.push({L, lId:L.lId, p:dp, x:dx, resDone:false, resOwed:0}); p.exitBal = r2(p.exitBal + dp + dx);
         L.open=false; L.closedByExit=true; L.outstanding=0; L.arrP=0; L.arrI=0; L.arrPen=0; L.schedLeft=0;
         note(l,'Closed and wrote off '+loanTag(L)+' to '+p.name+', who has exited the scheme. They owe you '+rs2(dp+dx)+splitTxt([[dp,'principal'],[dx,'interest']])+', to be repaid in one go before they can come back.', {kind:'writeoff'});
       }
       if(C.joinOn) (S.joinQueue = S.joinQueue || []).push({name:p.name, week:w});
       note(p,'Exited the scheme after '+why+'. Every loan you owe is closed; your exit balance is '+rs2(p.exitBal)+'. No borrowing or lending until you repay all of it in one go.',{kind:'writeoff'});
     }
+    /* CLEARING A DEFAULT: the week someone comes out of default by paying everything overdue (not by
+       coming back from exit, which has its own rating), the rating is lifted to at least clearToCR. */
+    if(C.clearToCR>0 && wasDef && !nowDef && !justReturned && p.cr < C.clearToCR){
+      const was=p.cr; p.cr=Math.min(C.crCap, C.clearToCR);
+      note(p,'Rating lifted from '+n1(was)+' to '+n1(p.cr)+' for clearing everything overdue and coming out of default.',{kind:'rating'});
+    }
     p.inDefault = nowDef;
     if(!nowDef) p.spellLoans = 0;
     if(nowDef){ p.weeksBehind++; if(!wasDef) note(p,'Now in default: at least one instalment is unpaid.',{kind:'status'}); }
     else if(wasDef) note(p,'Out of default: every missed instalment and all default interest has been paid.',{kind:'status'});
+  }
+
+  /* ---- STAGE 5a: CSR RESERVE PAYOUT ----
+     At the end of every payout period, the reserve pays the lender on every loan of every borrower
+     who is exited at this point (anyone exiting this week included; anyone who came back before now is
+     not) and has not yet been paid on: one lump sum, the loan
+     amount less everything the borrower paid on it, interest included. It is real money from outside
+     the scheme and goes into the lender's pillow bank. Each loan is paid on once. */
+  if(C.csrOn && csrPayoutWeek(w, C)) for(const p of people){
+    if(!p.exited) continue;
+    let paidThis=false;
+    for(const d of (p.exitDebts||[])){
+      if(d.resDone) continue;
+      d.resDone = true;
+      const lump = csrLump(d), l = idx[d.lId];
+      const before = r2(d.L.bPaid||0);
+      /* INTEREST THAT BECOMES PRINCIPAL. The reserve pays the amount lent less everything paid, interest
+         included, so the interest the borrower paid before exiting has, in the end, only given the lender
+         their money back. Count it as principal repaid, for lender and borrower alike: it comes off the
+         interest each has received or paid, and moves from principal to interest in the exit balance, so
+         the total owed is unchanged and the lender has no principal left unpaid. If the borrower comes
+         back and repays, it reaches the lender again as interest. */
+      const asP = r2(Math.max(0, d.p - lump));
+      if(asP>EPS){
+        d.p = r2(d.p - asP); d.x = r2(d.x + asP);
+        l.interestEarned = r2(l.interestEarned - asP); p.interestPaid = r2(p.interestPaid - asP);
+        S.cumPaid -= asP; S.cumEarned -= asP;
+      }
+      const asPtxt = asP>EPS ? ' The '+rs2(asP)+' of interest they paid you earlier on this loan now counts as principal repaid.' : '';
+      if(lump<=EPS){ note(l,'CSR reserve payout: nothing due on '+loanTag(d.L)+' to '+p.name+', who has already paid '+rs2(before)+' on this '+rupees0(d.L.principal)+' loan, so you have back what you lent.'+asPtxt, {kind:'reserve'}); continue; }
+      d.resOwed = lump; d.resWeek = w;
+      RES.paidOut = r2(RES.paidOut + lump); RES.paidN++; resPaidWeek = r2(resPaidWeek + lump);
+      l.resRecv = r2((l.resRecv||0) + lump); l.resRecvN = (l.resRecvN||0) + 1;
+      { const g = RES.log[w] || (RES.log[w] = {w, paid:0, n:0, nb:0, back:0}); g.paid = r2(g.paid + lump); g.n++; if(!paidThis){ g.nb++; paidThis=true; } }
+      move(l, lump, 'CSR reserve payout on '+loanTag(d.L)+' to '+p.name+', who has exited: '+rs2(lump)+' (the '+rupees0(d.L.principal)+' lent less the '+rs2(before)+' they paid on it), so you have back exactly what you lent.'+asPtxt+' If they repay, the reserve takes this back and you get the rest, which is the interest on the loan.', 'reserve');
+      note(p,'The CSR reserve paid '+l.name+' '+rs2(lump)+' on '+loanTag(d.L)+'. Your exit balance is unchanged'+(asP>EPS?' in total ('+rs2(asP)+' of interest you paid earlier now counts as principal, and the same amount moves to interest owed)':'')+'; when you repay it, '+rs2(lump)+' of it goes to the reserve.', {kind:'reserve'});
+    }
   }
 
   /* ---- STAGE 5b: LONG-TERM ASSETS ----
@@ -1865,13 +1952,12 @@ function stepWeek(S){
              exitedN:0, exitedOwed:0, exitedP:0, exitedEver:people.filter(p=>p.exits).length,
              cumPaid:S.cumPaid, cumEarned:S.cumEarned, outstanding:0, behind:0,
              arrearsP:0, woPUnpaid:0, defaultOwed:0, penaltyCum:S.penaltyCum, penaltyWeek:penWeekTotal, netTotal:0,
-             resPaidWeek, resBackWeek, yieldWeek, resPaid:RES.paidOut, resBack:RES.back, resPen:RES.penEarned, resPenWeek, resN:RES.paidN, yieldCum:RES.yieldCum, resExitCover:RES.exitCover,
-             resOut:0, resPeak:0, resInExit:0, resInDefault:0,
-             ltaTotal:0, ltaIntCum:S.ltaInt, ltaInCum:S.ltaIn, ltaOutCum:S.ltaOut, ltaWdN:S.ltaWdN, ltaExitN:S.ltaExitN||0, ltaExitOut:S.ltaExitOut||0, by:{}};
-  /* CSR RESERVE REQUIRED: paid out and not yet repaid. The peak is the size it would have needed. */
+             resPaidWeek, resBackWeek, resPaid:RES.paidOut, resBack:RES.back, resN:RES.paidN, resLoans:0, exitedPL:0,
+             resOut:0, resPeak:0,
+             ltaTotal:0, ltaIntCum:S.ltaInt, ltaInCum:S.ltaIn, ltaOutCum:S.ltaOut, ltaWdN:S.ltaWdN, ltaExitN:S.ltaExitN||0, ltaExitOut:S.ltaExitOut||0, ltaCrN:S.ltaCrN||0, ltaCrOut:S.ltaCrOut||0, by:{}};
+  /* CSR RESERVE OUT: paid out and not yet had back. The peak is the most it ever had out at once. */
   rec.resOut = r2(RES.paidOut - RES.back); RES.peak = Math.max(RES.peak, rec.resOut); rec.resPeak = RES.peak;
-  for(const L of allLoans) if(L.open) rec.resInDefault += (L.shOwed||0);
-  for(const p of people) for(const d of (p.exitDebts||[])) rec.resInExit += (d.shRp||0)+(d.shCov||0);
+  for(const p of people) for(const d of (p.exitDebts||[])) if((d.resOwed||0)>EPS) rec.resLoans++;
   /* LENT PRINCIPAL IN ARREARS counts only loans that have NOT been written off.
      Written-off loans are counted separately, as principal still unpaid on them,
      so the two never overlap and can be added: together they are all the lent
@@ -1883,14 +1969,14 @@ function stepWeek(S){
       rec.woPUnpaid += L.outstanding;
       idx[L.lId].woPUnpaid += L.outstanding;
     } else if(L.arrP > EPS){
-      /* missed principal the borrower has not paid, whether or not the CSR reserve has paid the lender meanwhile */
+      /* missed principal the borrower has not paid on a loan still running (the CSR reserve pays only on exit) */
       rec.arrearsP += L.arrP;
       idx[L.lId].lentArrearsP += L.arrP;
     }
   }
   /* exit balances: closed loans, written off, principal still unpaid until the balance is repaid */
-  /* the CSR reserve's share of an exit balance still counts against the lender who made the loan */
-  for(const p of people) for(const d of (p.exitDebts||[])){ rec.woPUnpaid += d.p; idx[d.lId].woPUnpaid += d.p; }
+  /* what the CSR reserve has paid a lender on an exit balance is no longer missing for that lender */
+  for(const p of people) for(const d of (p.exitDebts||[])){ const u=r2(d.p-(d.resOwed||0)); rec.woPUnpaid += u; idx[d.lId].woPUnpaid += u; rec.exitedPL += u; }
   for(const p of people){
     const ns = netSheet(p);
     p.nb=ns.net; p.nbRecv=ns.recv; p.nbOwe=ns.owe; p.defOwed=ns.defOwed; p.netLent=netLentOf(p, people);
@@ -1898,7 +1984,9 @@ function stepWeek(S){
     const b = rec.by[p.code] || (rec.by[p.code]=newBy());
     /* BY WEEK OF MEMBERSHIP: the same totals, filed under how long this person has been a member */
     const age = w - (p.joinWeek||1), byA = S.byAge[age] || (S.byAge[age]={}), ba = byA[p.code] || (byA[p.code]=newBy());
-    for(const t of [b, ba]){ t.pb+=p.pb; t.cr+=p.cr; t.ip+=p.interestPaid; t.ie+=p.interestEarned; t.la+=p.lentArrearsP; t.wop+=p.woPUnpaid; t.nb+=ns.net; t.dout+=ns.defOwed; t.no+=p.netLent; t.wol+=p.woLost; t.spells+=p.spellRecs.length; t.wkdef+=p.weeksBehind; t.lta+=p.lta; t.ltaInt+=p.ltaInt; t.n++; }
+    for(const t of [b, ba]){ t.pb+=p.pb; t.cr+=p.cr; t.ip+=p.interestPaid; t.ie+=p.interestEarned; t.la+=p.lentArrearsP; t.wop+=p.woPUnpaid; t.nb+=ns.net; t.dout+=ns.defOwed; t.no+=p.netLent; t.wol+=p.woLost; t.spells+=p.spellRecs.length; t.wkdef+=p.weeksBehind; t.lta+=p.lta; t.ltaInt+=p.ltaInt; t.n++;
+      t.ni+=p.interestEarned-p.interestPaid;   /* net interest: received as a lender less paid as a borrower */
+      t.lnr+=p.interestEarned-p.woPUnpaid;    /* lenders' net result: interest received less principal lost on exits */ }
     /* OWED BY EXITED PEOPLE: their exit balance (their loans are closed on exit) */
     p.exOwed = p.exited ? (p.exitBal||0) : 0;
     if(p.exited){ b.exited++; b.exOwed+=p.exOwed; ba.exited++; ba.exOwed+=p.exOwed; rec.exitedN++; rec.exitedOwed+=p.exOwed;
@@ -1987,7 +2075,7 @@ function snapshot(sess){
 
 if(typeof module!=='undefined' && module.exports){
   module.exports={DEFAULTS, structured, newSession, advance, snapshot, netLentOf, capFor, woBarred, lockedOut,
-                  irFor, maxLoansFor, defRateFor, buildSchedule, nearestTenure, netSheet, CATS};
+                  irFor, maxLoansFor, defRateFor, buildSchedule, nearestTenure, netSheet, csrPayoutWeek, csrLump, CATS};
 }
 /* ==================================================================
    THE PAGE - everything below draws the model, none of it changes it.
@@ -2203,8 +2291,9 @@ function fieldsTable(fields){
   return wrap;
 }
 function buildForm(){
-  const host=$('form'); host.innerHTML='';
+  const main=$('form'); main.innerHTML=''; $('form-top').innerHTML='';
   FORM.forEach(group=>{
+    const host = group.top ? $('form-top') : main;
     const h=document.createElement('h3'); h.className='subhead'; h.textContent=group.title;
     host.appendChild(h);
     if(group.table==='cats'){ host.appendChild(catTable(group.note)); return; }
@@ -2297,6 +2386,7 @@ buildForm(); writeForm(DEFAULTS);
    p2psim:presets   { name: {vals, saved} }  settings the user has named
    p2psim:last      vals                     whatever was last on screen
    p2psim:scenarios [...]                    the comparison table        */
+/* the top box sits outside #form, so remember its changes too */
 const STORE = {
   get(k, fallback){ try{ const v=localStorage.getItem(k); return v===null?fallback:JSON.parse(v); }catch(e){ return fallback; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } }
@@ -2320,6 +2410,7 @@ function fillPresetList(select){
 function rememberLast(){ STORE.set('p2psim:last', readForm()); }
 $('form').addEventListener('input', rememberLast);
 $('form').addEventListener('change', rememberLast);
+$('form-top').addEventListener('change', rememberLast);
 
 $('preset-save').onclick=()=>{
   const name=$('preset-name').value.trim();
@@ -2470,7 +2561,7 @@ function drawInterestVsLoss(labels, W){
               return ['Missed or lost in all (arrears + written off): '+rupees0(tot[i]),
                       gap>=0 ? 'Interest is ahead by '+rupees0(gap) : 'Interest is short by '+rupees0(-gap)]; }}}},
       scales:{ x:{title:{display:true,text:XT(false),font:{size:16,weight:'600'}}, ticks:{maxTicksLimit:13}, grid:{color:'#EDF0F2'}},
-               y:{stacked:true, beginAtZero:true, title:{display:true,text:LIFE?'Rupees per member':'Rupees',font:{size:16,weight:'600'}}, ticks:{callback:v=>rupees0(v)}, grid:{color:'#EDF0F2'}} } }});
+               y:{stacked:true, beginAtZero:true, title:{display:true,text:LIFE?'Rupees (average per person)':'Rupees (total)',font:{size:16,weight:'600'}}, ticks:{callback:v=>rupees0(v)}, grid:{color:'#EDF0F2'}} } }});
 }
 /* Lent principal missed or lost: one small stacked chart per group, shared scale */
 function drawLossPanels(labels, W){
@@ -2590,45 +2681,25 @@ function statCard(c){
 function keyFigs(){
   const W=LAST.weekly, C=LASTC, last=W[W.length-1], pool=pooledPeople();
   const exShare=f=>{ const g=pool.filter(f); return g.length ? g.filter(p=>lockedOut(p,C)).length/g.length : 0; };
-  /* LENDERS' MONEY IN: at the end of each week, the principal lent out and not yet received
-     back. That is the principal still owed on open loans (missed instalments included) plus the
-     principal in exit balances; when a borrower exits, their loans close and that principal moves
-     into the exit balance, so no rupee is counted twice. The weekly totals are averaged over every
-     week, the way a bank works out its average loans: a rupee out for ten weeks shows up ten times
-     and the division by ten brings it back to one. With CSR cover, whatever the reserve would
-     already have paid lenders is back with them, so it comes off their money in. */
+  /* LENDERS' MONEY IN: at the end of each week, the principal lent out and not yet received back.
+     That is the principal still owed on open loans (missed instalments included) plus the principal in
+     exit balances, less whatever the CSR reserve has already paid lenders on those exit balances. When a
+     borrower exits, their loans close and that principal moves into the exit balance, so no rupee is
+     counted twice. The weekly totals are averaged over every week, the way a bank works out its average
+     loans: a rupee out for ten weeks shows up ten times and the division by ten brings it back to one. */
   const n=Math.max(1,W.length), yrs=Math.max(1,LAST.week)/52;
-  const avgIn=W.reduce((a,r)=>a+r.outstanding+(r.exitedP||0),0)/n;
-  const avgInCover=W.reduce((a,r)=>a+Math.max(0,r.outstanding+(r.exitedP||0)-(r.resOut||0)),0)/n;
-  const avgOut=avgIn;
-  const lost=last.arrearsP+last.woPUnpaid;
-  /* THE LESS PESSIMISTIC VERSION: missed principal on loans still running is not counted as lost
-     (those loans are alive and most catch up), though it stays in money in; only principal in unpaid
-     exit balances is counted as lost */
-  const lostExit=last.woPUnpaid;
-  /* WITH CSR COVER: INTEREST THAT BECAME PRINCIPAL. The reserve never puts out more on a loan than the
-     loan amount less everything the borrower paid, interest included. So on a loan it covers, any
-     principal the reserve will never make up was in effect replaced by interest the lender received
-     earlier: that interest only gave them their own money back, and is not profit. Worked out loan by
-     loan at the horizon, averaged over the repetitions:
-       absExit  exit balances:          principal in the exit balance above the reserve's cap
-       absArr   loans still running:    missed principal above the reserve's cap (pessimistic version only) */
-  let absExit=0, absArr=0;
-  for(const S of LAST.all){
-    for(const p of S.people) for(const d of (p.exitDebts||[])) absExit += Math.max(0, d.p - (d.capP===undefined ? d.p : d.capP));
-    for(const L of S.allLoans) if(L.open && !L.writtenOff && L.arrP>EPS) absArr += Math.max(0, L.arrP - coverCap(L));
-  }
-  absExit = r2(absExit/NR()); absArr = r2(absArr/NR());
-  const earnedCover = last.cumEarned - absExit - absArr, earnedCoverExit = last.cumEarned - absExit;
+  const avgIn=W.reduce((a,r)=>a+r.outstanding+(r.exitedPL||0),0)/n;
+  /* principal lenders are still missing: missed principal on running loans, plus exit-balance principal
+     the reserve has not paid them (with the reserve on, only principal it does not cover) */
+  const lost=last.arrearsP+last.woPUnpaid, lostExit=last.woPUnpaid;
   return {
     exE:exShare(p=>p.cat==='E'), exAD:exShare(p=>p.cat!=='E'),
     earned:last.cumEarned, lost, cover: lost>0.5 ? last.cumEarned/lost : null,
     lostExit, coverExit: lostExit>0.5 ? last.cumEarned/lostExit : null,
-    yrs, avgIn, avgInCover, avgOut,
-    absExit, absArr, earnedCover, earnedCoverExit,
-    lendYr: avgInCover>0.5 ? earnedCover/avgInCover/yrs : 0, lendYrNet: avgIn>0.5 ? (last.cumEarned-lost)/avgIn/yrs : 0,
+    yrs, avgIn,
+    lendYrNet: avgIn>0.5 ? (last.cumEarned-lost)/avgIn/yrs : 0,
     lendYrExit: avgIn>0.5 ? (last.cumEarned-lostExit)/avgIn/yrs : 0,
-    resPeak:last.resPeak, people:LAST.detail.people.length
+    resPaid:last.resPaid, resBack:last.resBack, resOut:last.resOut, resPeak:last.resPeak, people:LAST.detail.people.length
   };
 }
 function render(){
@@ -2662,6 +2733,15 @@ function render(){
      the rules made ineligible (the engine's "blocked" count) cannot make a request, so they are
      counted separately as "needed to borrow but not eligible". */
   const madeAll=W.reduce((s,r)=>s+r.made,0);
+  /* MONEY LENT: every loan made, and what was lent by the people who are exited right now (everything
+     they ever lent, and what is still owed to them). Averaged over the repetitions. */
+  const LT={all:0, lenders:0, exN:0, exLent:0, exLoans:0, exOwed:0};
+  for(const S of LAST.all){
+    for(const L of S.allLoans) LT.all+=L.principal;
+    for(const q of S.people){ if(q.loansGiven) LT.lenders++;
+      if(q.exited && q.loansGiven){ LT.exN++; LT.exLoans+=q.loansGiven; LT.exLent+=q.lent; LT.exOwed+=netLentOf(q, S.people)+owedNow(q); } }
+  }
+  for(const k in LT) LT[k]=perRun(LT[k]);
   const askedTotal=W.reduce((s,r)=>s+r.made+r.unfunded,0);
   const unfundedTotal=W.reduce((s,r)=>s+r.unfunded,0);
   const unfundedPct=askedTotal?100*unfundedTotal/askedTotal:0;
@@ -2675,13 +2755,16 @@ function render(){
     'Lending': rupees0(last.cumEarned)+' interest earned \u00B7 '+count(madeAll)+' loans',
     'Defaults and losses': (dueAll?pct(100*missedAll/dueAll):'0%')+' of instalments missed \u00B7 '+asNumber(last.behind)+' in default now',
     'Access to credit': 'excluded now: E '+pct(100*KF.exE)+' \u00B7 A to D '+pct(100*KF.exAD),
-    'CSR reserve': rupees0(last.resPeak)+' most ever required \u00B7 '+rupees0(last.resPeak/totalPeople)+' per person',
-    'Saving': rupees0(last.ltaTotal)+' in long-term assets · '+rupees0(last.savedCum)+' saved after sudden expenses'
+    'CSR reserve': rupees0(last.resPaid)+' paid to lenders \u00B7 '+rupees0(last.resPeak)+' most out at once',
+    'Lenders\u2019 return': '\u20B91 \u2192 \u20B9'+(1+KF.lendYrNet).toFixed(2)+' to \u20B9'+(1+KF.lendYrExit).toFixed(2)+' a year',
+    'Saving': rupees0(last.ltaTotal)+' in long-term assets · '+count(last.ltaCrN||0)+' kept their rating with them · '+rupees0(last.savedCum)+' saved after sudden expenses'
   };
-  const avgOut=KF.avgOut, lendYr=KF.lendYr, lendYrNet=KF.lendYrNet;
+  const lendYrNet=KF.lendYrNet;
   const SECTIONS=[
     ['Lending', [
       ['Loans made to date', count(madeAll)],
+      ['Total lent to date', rupees0(LT.all), 'Principal of every loan made since week 1, by '+count(LT.lenders)+' different lenders.'],
+      ['Lent by people exited now', rupees0(LT.exLent), count(LT.exLoans)+' loans given by the '+count(LT.exN)+' people who are exited right now and had lent, all before they exited'+(LT.all>0.5?' ('+pct(100*LT.exLent/LT.all)+' of all lending)':'')+'. Principal still owed to them: '+rupees0(LT.exOwed)+'.'],
       ['Principal outstanding', rupees0(last.outstanding)],
       ['Interest paid to date', rupees0(last.cumPaid)],
       ['Loan requests with no lender', count(unfundedTotal)+' of '+count(askedTotal)+' ('+pct(unfundedPct)+')']
@@ -2692,7 +2775,7 @@ function render(){
       ['Lent principal in arrears', rupees0(last.arrearsP), 'Missed principal not yet paid, on loans still running.'],
       ['Principal owed by paused borrowers', rupees0(last.frozenP), 'Principal still outstanding on all the loans of the '+asNumber(last.frozenN)+' paused borrowers. Interest is not included.'],
       ['Principal owed by exited people, right now', rupees0(last.exitedP),
-        'Principal only, owed by the '+asNumber(last.exitedN)+' people exited right now. Their lenders have written all of it off. With interest, their exit balances total '+rupees0(last.exitedOwed)+'. '+
+        'Principal only, owed by the '+asNumber(last.exitedN)+' people exited right now. Their lenders have written all of it off'+(C.csrOn?'; the CSR reserve has paid them '+rupees0(Math.max(0,last.exitedP-last.exitedPL))+' of it':'')+'. With interest, their exit balances total '+rupees0(last.exitedOwed)+'. '+
         'To date '+rupees0(last.writtenOffP)+' of principal has been written off on exit ('+count(last.writtenOffLoans)+' loans), and '+
         rupees0(Math.max(0,last.writtenOffP-last.woPUnpaid))+' of it has since been repaid by people who came back.']
     ]],
@@ -2712,34 +2795,35 @@ function render(){
       ['\u2026 limit: borrowing limit', count(reasonTot('blockedCeil')), asNumber(last.blockedCeil)+' this week. No room left under the '+rupees0(C.maxPrincipal)+' overall limit or their track-record limit.'],
       ['Waited \u2014 no loan would help', count(waitedTot), asNumber(last.waited)+' this week. The only loan they could get would not have let them pay another instalment.']
     ]],
-    ...(C.resOn ? [['CSR reserve', [
-      ['Most ever required from the reserve', rupees0(last.resPeak), 'The size the reserve would have needed so it never ran dry.'],
-      ['CSR required per person', rupees0(last.resPeak/totalPeople), 'Most ever required \u00F7 '+asNumber(totalPeople)+' participants. Required now: '+rupees0(last.resOut/totalPeople)+' per person.'],
-      ['Required from the reserve now', rupees0(last.resOut), rupees0(last.resInDefault)+' in loans still in default, '+rupees0(last.resInExit)+' in exit balances.'],
-      ['Reserve would have paid out to date', rupees0(last.resPaid), count(last.resN)+' instalments covered, including weeks after a borrower exited. '+rupees0(last.resPaidWeek)+' this week.'],
-      ['Reserve would have had back to date', rupees0(last.resBack), (last.resPaid>0.5?Math.round(100*last.resBack/last.resPaid)+'% of what it paid out. ':'')+rupees0(last.resBackWeek)+' this week. On top of that, it would have earned '+rupees0(last.resPen)+' of default interest on the money it covered ('+rupees0(last.resPenWeek)+' this week).'],
-      ['Recovery yield to lenders', rupees0(last.yieldCum), 'Paid to lenders when a covered borrower catches up. Each payment repays the reserve first, what it covered on that loan plus the default interest on it; anything after that goes to the lender. Nothing comes while the borrower stays in default or exited.'],
-      ['Each \u20B91 lenders have in, after a year, with CSR cover', '\u20B91 \u2192 \u20B9'+(1+lendYr).toFixed(2),
-        pct(100*lendYr)+' a year. (Interest earned '+rupees0(KF.earned)+' \u2212 '+rupees0(KF.absExit+KF.absArr)+' of interest that only made up principal the reserve does not cover) \u00F7 lenders\u2019 money in on an average week ('+rupees0(KF.avgInCover)+') \u00F7 '+KF.yrs.toFixed(2)+' years. The reserve never pays more on a loan than the loan amount less everything the borrower paid, interest included, so interest a covered borrower paid before defaulting can end up standing in for principal: '+rupees0(KF.absExit)+' on exit balances and '+rupees0(KF.absArr)+' on missed principal of loans still running. Money in here leaves out what the reserve would already have paid them.'],
-      ['Each \u20B91 lenders have in, after a year, without cover', '\u20B91 \u2192 \u20B9'+(1+lendYrNet).toFixed(2),
-        pct(100*lendYrNet)+' a year. (Interest earned '+rupees0(KF.earned)+' \u2212 '+rupees0(KF.lost)+' of principal in arrears or in unpaid exit balances) \u00F7 money in on an average week ('+rupees0(KF.avgIn)+') \u00F7 '+KF.yrs.toFixed(2)+' years.'],
-      ['Each \u20B91 lenders have in, after a year, without cover, arrears not counted as lost', '\u20B91 \u2192 \u20B9'+(1+KF.lendYrExit).toFixed(2),
-        pct(100*KF.lendYrExit)+' a year. The same as the card before, except that the '+rupees0(KF.lost-KF.lostExit)+' of missed principal on loans still running is not subtracted, since those loans are still alive and most catch up; it still counts in money in. (Interest earned '+rupees0(KF.earned)+' \u2212 '+rupees0(KF.lostExit)+' of principal in unpaid exit balances) \u00F7 money in on an average week ('+rupees0(KF.avgIn)+') \u00F7 '+KF.yrs.toFixed(2)+' years. The true figure lies between this card and the one before.'],
+    ['Lenders\u2019 return', [
+      ['Lenders\u2019 net result: interest received \u2212 losses', rupees0(last.cumEarned-last.woPUnpaid),
+        'Interest received '+rupees0(last.cumEarned)+' (regular, default and recovered interest) \u2212 '+rupees0(last.woPUnpaid)+' of principal lost on exits, meaning exit balances not repaid'+(C.csrOn?' less what the CSR reserve has paid lenders on them':'')+'. Missed instalments on loans still running are not counted as lost. '+rupees0((last.cumEarned-last.woPUnpaid)/totalPeople)+' per participant.'],
+      ['Each \u20B91 lenders have in, after a year', '\u20B91 \u2192 \u20B9'+(1+lendYrNet).toFixed(2),
+        pct(100*lendYrNet)+' a year. (Interest earned '+rupees0(KF.earned)+' \u2212 '+rupees0(KF.lost)+' of principal still missing: in arrears on running loans, or in unpaid exit balances'+(C.csrOn?' less what the CSR reserve has paid':'')+') \u00F7 money in on an average week ('+rupees0(KF.avgIn)+') \u00F7 '+KF.yrs.toFixed(2)+' years.'],
+      ['Each \u20B91 lenders have in, after a year, arrears not counted as lost', '\u20B91 \u2192 \u20B9'+(1+KF.lendYrExit).toFixed(2),
+        pct(100*KF.lendYrExit)+' a year. The same, except that the '+rupees0(KF.lost-KF.lostExit)+' of missed principal on loans still running is not subtracted, since those loans are still alive and most catch up. The true figure lies between this card and the one before.'],
       ['Lenders\u2019 money in, average week', rupees0(KF.avgIn),
-        'How it is counted. At the end of each week: the principal lenders have lent out and not yet had back. That is what is still owed on open loans, missed instalments included, plus the principal in exit balances. Interest is not counted. On exit a loan closes and its principal moves into the exit balance, so nothing is counted twice. The weekly totals are averaged over all '+asNumber(LAST.week)+' weeks, the way banks average their loans to work out yield on advances.']
+        'At the end of each week: the principal lenders have lent out and not yet had back, from borrowers or from the CSR reserve. That is what is still owed on open loans, missed instalments included, plus the principal in exit balances'+(C.csrOn?', less what the reserve has paid lenders on them':'')+'. Interest is not counted. Averaged over all '+asNumber(LAST.week)+' weeks, the way banks average their loans to work out yield on advances.']
+    ]],
+    ...(C.csrOn ? [['CSR reserve', [
+      ['Paid to lenders to date', rupees0(last.resPaid), count(last.resN)+' loans of exited borrowers, paid at the end of every '+(C.csrMonths===1?'month':C.csrMonths===12?'year':C.csrMonths+' months')+'. '+rupees0(last.resPaidWeek)+' this week.'],
+      ['Had back to date', rupees0(last.resBack), (last.resPaid>0.5?Math.round(100*last.resBack/last.resPaid)+'% of what it paid. ':'')+'From borrowers who repaid their exit balance and came back. '+rupees0(last.resBackWeek)+' this week.'],
+      ['Out now', rupees0(last.resOut), 'Paid and not yet had back, on '+count(last.resLoans)+' loans. '+rupees0(last.resOut/totalPeople)+' per participant.'],
+      ['Most out at once', rupees0(last.resPeak), 'The size the reserve needs so it never runs dry: '+rupees0(last.resPeak/totalPeople)+' per participant.']
     ]]] : []),
     ['Saving', [
       ['Held in long-term assets now', rupees0(last.ltaTotal), rupees0(last.ltaTotal/totalPeople)+' per participant.'],
       ['Interest earned on long-term assets to date', rupees0(last.ltaIntCum), 'At '+C.ltaRate+'% a year. It stays in long-term assets.'],
       ['Put into long-term assets to date', rupees0(last.ltaInCum), 'Everything above '+rupees0(C.ltaAbove)+' at the end of a week, bringing the pillow bank back to '+rupees0(Math.min(C.ltaTo,C.ltaAbove))+'.'],
-      ['Withdrawn from long-term assets', rupees0(last.ltaOutCum), count(last.ltaWdN)+' times: '+count(last.ltaWdN-(last.ltaExitN||0))+' by someone who would otherwise have reached '+plural(C.exitWeeks,'week')+' in default in a row, paying that week’s instalments and everything overdue straight to their lenders, and '+count(last.ltaExitN||0)+' to repay an exit balance and come back ('+rupees0(last.ltaExitOut||0)+').'],
+      ['Withdrawn from long-term assets', rupees0(last.ltaOutCum), count(last.ltaWdN)+' times: '+count(last.ltaWdN-(last.ltaExitN||0)-(last.ltaCrN||0))+' by someone who would otherwise have reached '+plural(C.exitWeeks,'week')+' in default in a row, '+count(last.ltaCrN||0)+' by someone whose rating would otherwise have fallen below '+C.crNoLoan+' ('+rupees0(last.ltaCrOut||0)+'), each paying that week’s instalments and everything overdue straight to their lenders, and '+count(last.ltaExitN||0)+' to repay an exit balance and come back ('+rupees0(last.ltaExitOut||0)+').'],
       ['Saved after sudden expenses to date', rupees0(last.savedCum), rupees0(last.savedWeek)+' this week.'],
       ['Sudden expenses to date', rupees0(perRun(LAST.all.reduce((s,S)=>s+S.shockTotal,0)))]
     ]]
   ];
   $('headline').className='';
-  $('headline').innerHTML=SECTIONS.map(s=>'<h3 class="subhead" style="margin:22px 0 10px">'+s[0]+(KEY[s[0]]?'<span class="subkey">\u2014 '+KEY[s[0]]+'</span>':'')+'</h3><div class="headline">'+s[1].map(statCard).join('')+'</div>').join('');
+  $('headline').innerHTML='<p class="scope" style="margin:18px 0 0">Cards are totals for the whole scheme unless they say per person'+(LAST.runs>1?' \u00B7 average of '+LAST.runs+' runs':'')+'</p>'+SECTIONS.map(s=>'<h3 class="subhead" style="margin:22px 0 10px">'+s[0]+(KEY[s[0]]?'<span class="subkey">\u2014 '+KEY[s[0]]+'</span>':'')+'</h3><div class="headline">'+s[1].map(statCard).join('')+'</div>').join('');
   renderGroups(C, pool);
+  renderReserve(C);
 
 
   const pf=$('person-filter');
@@ -2748,7 +2832,18 @@ function render(){
       .map(c=>'<option value="'+c+'">'+c+' \u2014 '+(c[1]==='1'?'cautious':'risk-taking')+', '+TENNAME[c[2]]+'</option>').join('');
   }
   LIFE = !!LASTC.joinOn;
-  $('life-note').textContent = LIFE ? 'New members are on, so the member charts below run by week of membership: week 1 is each person\u2019s first week, whenever they joined, and each line is the average over everyone who had reached that week. Counts (in default, cannot borrow, exited) become shares of those members. The lending-market charts stay on calendar weeks, since they are totals for the whole scheme.' : '';
+  /* say on every card whether it shows totals or averages */
+  { const card=t=>[...document.querySelectorAll('#results-body .card')].find(c=>{ const h=c.querySelector(':scope > h2'); return h && h.textContent.trim()===t; });
+    setScope(card('Groups side by side'), 'People is a total; the rest are % or averages per person');
+    setScope(card('CSR reserve, payout by payout'), 'Total for the whole scheme');
+    setScope(card('Credit rating distribution'), 'Number of people (total)');
+    setScope(card('Amount owed by credit rating'), 'Total');
+    setScope(card('Lent principal missed or lost, per lender'), 'Average per person');
+    setScope(card('Interest earned vs principal missed or lost'), LIFE ? 'Chart: average per person \u00B7 cards: total for the whole scheme' : 'Total for the whole scheme');
+    setScope(card('Origination and unmet demand'), 'Total for the whole scheme');
+    setScope(card('Status at the horizon'), 'Each column says total or average');
+  }
+  $('life-note').textContent = LIFE ? 'New members join during the run, so the charts below line everyone up by week of membership: week 1 is each person\u2019s own first week, whenever they joined. Charts of the lending market stay on calendar weeks.' : '';
   renderCharts();
   renderDist();
   renderStatus();
@@ -2766,13 +2861,13 @@ function render(){
     {label:'Loans made', data:W.map(r=>r.made), borderColor:'#2E6FA7', backgroundColor:'#2E6FA7'},
     {label:'Requests with no lender', data:W.map(r=>r.unfunded), borderColor:'#D4691E', backgroundColor:'#D4691E'},
     {label:'Waited \u2014 no loan would help', data:W.map(r=>r.waited), borderColor:'#7A4FA0', backgroundColor:'#7A4FA0', borderDash:[10,4]}
-  ].map(d=>Object.assign(d,{stepped:'middle'})), 'Loans or people per week', asNumber, null, {calendar:true});
+  ].map(d=>Object.assign(d,{stepped:'middle'})), 'Loans or people per week (total)', asNumber, null, {calendar:true});
   /* one fixed colour per reason, so both charts read the same; the order is the order each rule is checked */
   const RSN={EX:['Excluded: exited','#12212B'], FR:['Excluded: paused','#7A4FA0'], CR:['Excluded: rated below '+C.crNoLoan,'#A81F2D'],
              NO:['Limit: net-lent rule','#2E6FA7'], CAP:['Limit: most loans for their rating','#E0A1A8'], AMT:['Limit: borrowing limit','#9FAEB8']};
   const RS=list=>list.map(([r,f])=>({label:RSN[r][0], data:W.map(x=>x[f]), backgroundColor:RSN[r][1]}));
-  drawStackedBars('c-blocked', labels, RS([['EX','blockedEX'],['FR','blockedWO'],['CR','blockedCR'],['CAP','blockedCap'],['NO','blockedNO'],['AMT','blockedCeil']]), 'People not allowed to borrow');
-  drawStackedBars('c-cant', labels, RS([['EX','cantEX'],['FR','cantFR'],['CR','cantCR'],['CAP','cantCAP'],['NO','cantNO'],['AMT','cantAMT']]), 'People who cannot borrow');
+  drawStackedBars('c-blocked', labels, RS([['EX','blockedEX'],['FR','blockedWO'],['CR','blockedCR'],['CAP','blockedCap'],['NO','blockedNO'],['AMT','blockedCeil']]), 'People not allowed to borrow (total)');
+  drawStackedBars('c-cant', labels, RS([['EX','cantEX'],['FR','cantFR'],['CR','cantCR'],['CAP','cantCAP'],['NO','cantNO'],['AMT','cantAMT']]), 'People who cannot borrow (total)');
 
   buildPeople();
 }
@@ -2807,22 +2902,46 @@ function drawLive(atZero){
     '<div class="livegrp"><span class="livelab">This week</span><div class="livecells">'+weekCells.map(cell).join('')+'</div></div>'+why;
 }
 
+/* Each chart: panel, field, what it measures, number format, and how a line is built from its people:
+   avg   the average per participant on that line
+   count the number of people on that line (with new members on: the share of members, in %)
+   sum   the rupee total for the people on that line (with new members on: the average per member)
+   ratio a ratio worked out over everyone on the line */
 const METRICS=[
-  ['panel-pb','pb','Mean pillow bank', v=>rupees0(v)],
-  ['panel-lta','lta','Mean long-term assets', v=>rupees0(v)],
-  ['panel-ltaint','ltaInt','Mean interest earned on long-term assets', v=>rupees0(v)],
-  ['panel-dout','dout','Mean default owed', v=>rupees0(v)],
-  ['panel-cr','cr','Mean credit rating', v=>asNumber(v)],
-  ['panel-def','def','Participants in default', v=>asNumber(v)],
-  ['panel-spells','spells','Times gone into default', v=>asNumber(v)],
-  ['panel-wkdef','avglen','Average weeks per default', v=>asNumber(v)],
-  ['panel-lock','lock','Cannot borrow', v=>asNumber(v)],
-  ['panel-exit','exited','People exited', v=>asNumber(v)],
-  ['panel-exowed','exOwed','Owed by exited people', v=>rupees0(v)],
-  ['panel-ip','ip','Interest paid', v=>rupees0(v)],
-  ['panel-ie','ie','Interest earned', v=>rupees0(v)],
-  ['panel-no','no','Mean net lent', v=>rupees0(v)]
+  ['panel-pb','pb','Pillow bank', v=>rupees0(v), 'avg'],
+  ['panel-lta','lta','Long-term assets', v=>rupees0(v), 'avg'],
+  ['panel-ltaint','ltaInt','Interest earned on long-term assets', v=>rupees0(v), 'avg'],
+  ['panel-dout','dout','Default owed', v=>rupees0(v), 'avg'],
+  ['panel-cr','cr','Credit rating', v=>asNumber(v), 'avg'],
+  ['panel-def','def','People in default', v=>asNumber(v), 'count'],
+  ['panel-spells','spells','Times gone into default', v=>asNumber(v), 'avg'],
+  ['panel-wkdef','avglen','Weeks per default', v=>asNumber(v), 'ratio'],
+  ['panel-lock','lock','People who cannot borrow', v=>asNumber(v), 'count'],
+  ['panel-exit','exited','People exited', v=>asNumber(v), 'count'],
+  ['panel-exowed','exOwed','Owed by exited people', v=>rupees0(v), 'sum'],
+  ['panel-ip','ip','Interest paid', v=>rupees0(v), 'avg'],
+  ['panel-ie','ie','Interest earned', v=>rupees0(v), 'avg'],
+  ['panel-ni','ni','Net interest', v=>rupees0(v), 'avg'],
+  ['panel-lnr','lnr','Lenders\u2019 net result', v=>rupees0(v), 'avg'],
+  ['panel-no','no','Net lent', v=>rupees0(v), 'avg']
 ];
+/* WHAT A CHART SHOWS, said the same way everywhere: the axis title, and a label above the chart */
+const metricAxis = mt => { const lab=mt[2], k=mt[4];
+  if(k==='count') return LIFE ? lab+' (% of people)' : lab+' (total)';
+  if(k==='sum')   return LIFE ? lab+' (average per person)' : lab+' (total)';
+  if(k==='ratio') return lab+' (average per default)';
+  return lab+' (average per person)'; };
+const metricScope = mt => { const k=mt[4];
+  if(k==='count') return LIFE ? '% of people' : 'Number of people (total)';
+  if(k==='sum')   return LIFE ? 'Average per person' : 'Total';
+  if(k==='ratio') return 'Average per default';
+  return 'Average per person'; };
+function setScope(card, text){
+  if(!card) return; let el=card.querySelector(':scope > .scope');
+  if(!el){ el=document.createElement('p'); el.className='scope'; const h=card.querySelector(':scope > h2'); if(h) h.after(el); else card.prepend(el); }
+  el.textContent=text+(typeof LAST!=='undefined' && LAST && LAST.runs>1 ? ' \u00B7 average of '+LAST.runs+' runs' : '');
+}
+
 
 function drawBar(id, labels, datasets, yTitle, xTitle){
   const el=$(id); if(!el||!haveChart) return;
@@ -2863,7 +2982,7 @@ function renderOwed(){
       plugins:{ legend:{position:'bottom',labels:{boxWidth:22,boxHeight:12,padding:14,font:{size:14}}},
         tooltip:{titleFont:{size:15},bodyFont:{size:14},padding:10, callbacks:{label:it=>it.dataset.label+': '+rupees0(it.parsed.y)}}},
       scales:{ x:{stacked:true, title:{display:true,text:'Credit rating at week '+LAST.week,font:{size:16,weight:'600'}}, grid:{display:false}},
-               y:{stacked:true, title:{display:true,text:'Amount owed'+(NR()>1?' (mean of '+NR()+' repetitions)':''),font:{size:16,weight:'600'}}, ticks:{callback:v=>rupees0(v)}, grid:{color:'#EDF0F2'}} } }});
+               y:{stacked:true, title:{display:true,text:'Amount owed (total)'+(NR()>1?', mean of '+NR()+' repetitions':''),font:{size:16,weight:'600'}}, ticks:{callback:v=>rupees0(v)}, grid:{color:'#EDF0F2'}} } }});
 }
 function renderDist(){
   const C=LASTC, ppl=pooledPeople();
@@ -2891,7 +3010,7 @@ function renderDist(){
   drawBar('c-dist', labels, order.map(k=>({
     label:g.name(k), data:tally[k], backgroundColor:g.color(k),
     borderColor:'#FFFFFF', borderWidth:1
-  })), NR()>1?'Participants (mean of '+NR()+' repetitions)':'Participants', 'Credit rating at week '+LAST.week);
+  })), NR()>1?'Participants (total, mean of '+NR()+' repetitions)':'Participants (total)', 'Credit rating at week '+LAST.week);
 }
 
 const COUNTS={def:1, lock:1, exited:1, exOwed:1};
@@ -2942,8 +3061,8 @@ function renderCharts(){
     const host=$(mt[0]); if(!host) return;
     const field=mt[1];
     const share = LIFE && COUNTS[field] && field!=='exOwed';
-    const axis = share ? mt[2].replace(/^Participants in default|^Cannot borrow|^People exited/, x=>({'Participants in default':'Share in default','Cannot borrow':'Share who cannot borrow','People exited':'Share exited'})[x])+' (% of members)'
-               : (LIFE && field==='exOwed') ? 'Owed by exited people, per member' : mt[2];
+    const axis = metricAxis(mt);
+    setScope(host.closest('.card'), metricScope(mt));
     const fmt = share ? (v=>Math.round(v)+'%') : mt[3];
     host.innerHTML='';
 
@@ -2972,8 +3091,8 @@ function renderCharts(){
         const cv=document.createElement('canvas'); cv.id=id;
         box.appendChild(cv); panel.appendChild(h); panel.appendChild(box); host.appendChild(panel);
         draw(id, labels, [
-          {label:pp.name, data:personSeries(pp,field), borderColor:colour, backgroundColor:colour, stepped:COUNTS[field]?'middle':false},
-          {label:'Population mean', data:ref, borderColor:'#8FA0AC', backgroundColor:'#8FA0AC', borderDash:[6,4], borderWidth:2}
+          {label:pp.name, data:(share ? personSeries(pp,field).map(v=>100*v) : personSeries(pp,field)), borderColor:colour, backgroundColor:colour, stepped:COUNTS[field]?'middle':false},
+          {label: mt[4]==='count' ? (LIFE?'Share of all members':'Share of everyone (0 to 1)') : mt[4]==='ratio' ? 'Everyone' : 'Average, everyone', data:ref, borderColor:'#8FA0AC', backgroundColor:'#8FA0AC', borderDash:[6,4], borderWidth:2}
         ], axis, fmt, null, {legend:false, small:true});
       });
       return;
@@ -3009,7 +3128,7 @@ function renderCharts(){
       if(COUNTS[field]) parts.forEach(s=>{ s.stepped='middle'; });
       draw(id, labels, parts.concat([
         {label:key, data:meanOver(W,codes,field,1), borderColor:colour, backgroundColor:colour, borderWidth:3.5, stepped:COUNTS[field]?'middle':false},
-        {label:'Population mean', data:refAll, borderColor:'#6E808D', backgroundColor:'#6E808D', borderDash:[6,4], borderWidth:2}
+        {label: mt[4]==='count' ? (LIFE?'Share of all members':'Average per panel') : mt[4]==='sum' ? (LIFE?'Average, every member':'Average per panel') : mt[4]==='ratio' ? 'Everyone' : 'Average, everyone', data:refAll, borderColor:'#6E808D', backgroundColor:'#6E808D', borderDash:[6,4], borderWidth:2}
       ]), axis, fmt, null, {legend:false, small:true});
     });
   });
@@ -3038,7 +3157,7 @@ function drawPerson(id){
     ['Group', CATNAME[p.cat]],
     ['Pillow bank', rupees0(p.pb)],
     ['Long-term assets', rupees0(p.lta)+(p.ltaInt>EPS?' <span style="font-size:.85rem;font-weight:400">(incl. '+rupees0(p.ltaInt)+' interest)</span>':'')],
-    ['Withdrawn from long-term assets', p.ltaWd ? rupees0(p.ltaOut)+' ('+plural(p.ltaWd,'time')+', on facing exit)' : 'Never'],
+    ['Withdrawn from long-term assets', p.ltaWd ? rupees0(p.ltaOut)+' ('+plural(p.ltaWd,'time')+')' : 'Never'],
     ['Credit rating', asNumber(p.cr)],
     ['Rate on a new loan', irFor(p.cr,C,nearestTenure(p.prefTenure,C.tenures)).toFixed(1)+'% (over '+nearestTenure(p.prefTenure,C.tenures)+' weeks)'],
     ['Loans allowed now', netLentBinds(p,C,LAST.detail.people) ? 'No new loans (net-lent rule)' : capFor(p,C)],
@@ -3057,7 +3176,9 @@ function drawPerson(id){
     ['Written off as a lender (all owed at write-off)', rupees0(p.woLost)+(p.woRecovered>EPS?' ('+rupees0(p.woRecovered)+' recovered)':'')],
     ['Exited the scheme', p.exits ? plural(p.exits,'time')+(p.exited ? ' — <span class="tag def">Exited since week '+p.exitWeek+'</span>' : ', now back in') : 'Never'],
     ['Borrowing paused now', frozen(p,C) ? '<span class="tag def">Paused</span> until '+rupees0(arrearsOf(p))+' overdue is paid' : 'No'],
-    ['Written off as a borrower (on exit)', p.woEver ? rupees0(p.woOwed) : 'Never']
+    ['Written off as a borrower (on exit)', p.woEver ? rupees0(p.woOwed) : 'Never'],
+    ...(C.csrOn ? [['Paid by the CSR reserve (as lender)', p.resRecvN ? rupees0(p.resRecv)+' on '+plural(p.resRecvN,'loan') : 'Nothing'],
+      ['Repaid to the CSR reserve (as borrower)', p.resRepaid ? rupees0(p.resRepaid) : (p.exited && p.exitDebts.some(d=>d.resOwed>EPS) ? rupees0(p.exitDebts.reduce((a,d)=>a+(d.resOwed||0),0))+' owed to it' : 'Nothing')]] : [])
   ].map(s=>'<div class="stat" style="border-left-color:'+COLOR[p.cat]+'"><span class="k">'+s[0]+'</span><span class="v" style="font-size:1.15rem">'+s[1]+'</span></div>').join('')+'</div>';
 
   const peers = LAST.detail.people.filter(x=>x.code===p.code && x.id!==p.id);
@@ -3194,35 +3315,35 @@ function renderStatus(){
     cols=[
       ['k', mode==='cat'?'Group':'Archetype', r=>r.k,
          r=>'<span title="'+(mode==='cat'?CATSHORT[r.k]:((r.k[1]==='1'?'cautious':'risk-taking')+', '+TENNAME[r.k[2]]))+'">'+chip(r.k,COLOR[r.k[0]])+'</span>'],
-      ['n','People',r=>r.g.length/R],
-      ['def','In default',r=>r.g.filter(p=>p.inDefault).length/R],
-      ['lock','Cannot borrow',r=>r.g.filter(p=>cannotBorrow(p,C)).length/R],
-      ['floor','At rating floor',r=>r.g.filter(p=>p.cr<=C.crFloor+1e-9).length/R],
-      ['cr','Mean rating',r=>mean(r.g,p=>p.cr), r=>mean(r.g,p=>p.cr).toFixed(1)],
-      ['pb','Mean pillow bank',r=>mean(r.g,p=>p.pb), r=>rupees0(mean(r.g,p=>p.pb))],
-      ['lta','Long-term assets',r=>sum(r.g,p=>p.lta), r=>rupees0(sum(r.g,p=>p.lta))],
-      ['ltai','Long-term asset interest',r=>sum(r.g,p=>p.ltaInt), r=>rupees0(sum(r.g,p=>p.ltaInt))],
-      ['open','Loans open',r=>sum(r.g,openOf)],
-      ['taken','Taken',r=>sum(r.g,p=>p.loansTaken)],
-      ['given','Given',r=>sum(r.g,p=>p.loansGiven)],
-      ['paid','Paid',r=>sum(r.g,p=>p.paid)],
-      ['missed','Missed',r=>sum(r.g,p=>p.missed)],
-      ['owing','Missed instalments unpaid',r=>sum(r.g,p=>missesOf(p))],
-      ['ip','Interest paid',r=>sum(r.g,p=>p.interestPaid), r=>rupees0(sum(r.g,p=>p.interestPaid))],
-      ['ie','Interest earned',r=>sum(r.g,p=>p.interestEarned), r=>rupees0(sum(r.g,p=>p.interestEarned))],
-      ['la','Lent, in arrears (not written off)',r=>sum(r.g,p=>p.lentArrearsP), r=>rupees0(sum(r.g,p=>p.lentArrearsP))],
-      ['wop','Lent, written off (principal unpaid)',r=>sum(r.g,p=>p.woPUnpaid), r=>rupees0(sum(r.g,p=>p.woPUnpaid))],
-      ['dout','Default owed',r=>sum(r.g,p=>p.defOwed), r=>rupees0(sum(r.g,p=>p.defOwed))],
-      ['inet','Interest net',r=>sum(r.g,p=>p.interestEarned-p.interestPaid), r=>rupees0(sum(r.g,p=>p.interestEarned-p.interestPaid))],
-      ['no','Mean net lent',r=>mean(r.g,p=>p.netLent), r=>rupees0(mean(r.g,p=>p.netLent))],
-      ['barred','Exited or paused',r=>r.g.filter(p=>woBarred(p,C)||frozen(p,C)).length/R],
-      ['wol','Written off as lender (all owed at write-off)',r=>sum(r.g,p=>p.woLost), r=>rupees0(sum(r.g,p=>p.woLost))],
-      ['sv','Saved after expenses',r=>sum(r.g,p=>p.savedTotal), r=>rupees0(sum(r.g,p=>p.savedTotal))],
+      ['n','People (total)',r=>r.g.length/R],
+      ['def','In default (total)',r=>r.g.filter(p=>p.inDefault).length/R],
+      ['lock','Cannot borrow (total)',r=>r.g.filter(p=>cannotBorrow(p,C)).length/R],
+      ['floor','At rating floor (total)',r=>r.g.filter(p=>p.cr<=C.crFloor+1e-9).length/R],
+      ['cr','Rating (average)',r=>mean(r.g,p=>p.cr), r=>mean(r.g,p=>p.cr).toFixed(1)],
+      ['pb','Pillow bank (average)',r=>mean(r.g,p=>p.pb), r=>rupees0(mean(r.g,p=>p.pb))],
+      ['lta','Long-term assets (total)',r=>sum(r.g,p=>p.lta), r=>rupees0(sum(r.g,p=>p.lta))],
+      ['ltai','Long-term asset interest (total)',r=>sum(r.g,p=>p.ltaInt), r=>rupees0(sum(r.g,p=>p.ltaInt))],
+      ['open','Loans open (total)',r=>sum(r.g,openOf)],
+      ['taken','Taken (total)',r=>sum(r.g,p=>p.loansTaken)],
+      ['given','Given (total)',r=>sum(r.g,p=>p.loansGiven)],
+      ['paid','Paid (total)',r=>sum(r.g,p=>p.paid)],
+      ['missed','Missed (total)',r=>sum(r.g,p=>p.missed)],
+      ['owing','Missed instalments unpaid (total)',r=>sum(r.g,p=>missesOf(p))],
+      ['ip','Interest paid (total)',r=>sum(r.g,p=>p.interestPaid), r=>rupees0(sum(r.g,p=>p.interestPaid))],
+      ['ie','Interest earned (total)',r=>sum(r.g,p=>p.interestEarned), r=>rupees0(sum(r.g,p=>p.interestEarned))],
+      ['la','Lent, in arrears, not written off (total)',r=>sum(r.g,p=>p.lentArrearsP), r=>rupees0(sum(r.g,p=>p.lentArrearsP))],
+      ['wop','Lent, written off, principal unpaid (total)',r=>sum(r.g,p=>p.woPUnpaid), r=>rupees0(sum(r.g,p=>p.woPUnpaid))],
+      ['dout','Default owed (total)',r=>sum(r.g,p=>p.defOwed), r=>rupees0(sum(r.g,p=>p.defOwed))],
+      ['inet','Interest net (total)',r=>sum(r.g,p=>p.interestEarned-p.interestPaid), r=>rupees0(sum(r.g,p=>p.interestEarned-p.interestPaid))],
+      ['no','Net lent (average)',r=>mean(r.g,p=>p.netLent), r=>rupees0(mean(r.g,p=>p.netLent))],
+      ['barred','Exited or paused (total)',r=>r.g.filter(p=>woBarred(p,C)||frozen(p,C)).length/R],
+      ['wol','Written off as lender, all owed at write-off (total)',r=>sum(r.g,p=>p.woLost), r=>rupees0(sum(r.g,p=>p.woLost))],
+      ['sv','Saved after expenses (total)',r=>sum(r.g,p=>p.savedTotal), r=>rupees0(sum(r.g,p=>p.savedTotal))],
     ];
     $('status-note').innerHTML='<span style="display:block;margin-bottom:6px">'+CATS.map(k=>chip(k,COLOR[k])+' '+CATSHORT[k]).join(' &nbsp; ')+
       (mode==='cat'?'':'<br>Archetype code: group, then 1 = cautious lender / 2 = risk-taking lender, then 1 / 2 / 3 = short / medium / long preferred loan.')+'</span>'+
       (mode==='cat'?'Five groups':'Thirty archetypes')+
-      ' at week '+LAST.week+'. Counts are totals, ratings and pillow banks are means.'+
+      ' at week '+LAST.week+'. Each heading says whether the column is a total for the group or archetype, or an average per person in it.'+
       (LAST.runs>1?' Averaged over '+LAST.runs+' repetitions (person-by-person rows show the first).':'')+' Click a heading to sort.';
   }
 
@@ -3241,6 +3362,29 @@ function renderStatus(){
   });
 }
 
+/* CSR RESERVE, PAYOUT BY PAYOUT: one row per payout week so far. For each payout: what the reserve paid
+   lenders, how much of that same money borrowers have since repaid on coming back, and how much of it is
+   still owed to the reserve. Averaged over the repetitions (every repetition pays in the same weeks). */
+function renderReserve(C){
+  const card=$('res-card'); if(!card) return;
+  if(!C.csrOn){ card.style.display='none'; return; }
+  card.style.display='';
+  const per=52*C.csrMonths/12, weeks=[];
+  for(let k=1; Math.round(k*per)<=LAST.week; k++) weeks.push(Math.round(k*per));
+  const rows=weeks.map((w,i)=>{ const r={w, paid:0, n:0, nb:0, back:0};
+    for(const S of LAST.all){ const g=S.res.log[w]; if(g){ r.paid+=g.paid; r.n+=g.n; r.nb+=(g.nb||0); r.back+=g.back; } }
+    r.paid=perRun(r.paid); r.n=perRun(r.n); r.nb=perRun(r.nb); r.back=perRun(r.back); return r; });
+  const T=rows.reduce((t,r)=>({paid:t.paid+r.paid, n:t.n+r.n, nb:t.nb+r.nb, back:t.back+r.back}),{paid:0,n:0,nb:0,back:0});
+  const nextW=Math.round((weeks.length+1)*per);
+  const pc=(a,b)=>b>0.5?' <span class="hint">('+Math.round(100*a/b)+'%)</span>':'';
+  const tr=(a,r,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><td>'+a+'</td><td>'+count(r.nb)+'</td><td>'+count(r.n)+'</td><td>'+rupees0(r.paid)+'</td><td>'+rupees0(r.back)+pc(r.back,r.paid)+'</td><td>'+rupees0(r.paid-r.back)+pc(r.paid-r.back,r.paid)+'</td></tr>';
+  $('t-res').innerHTML='<thead><tr><th>Payout</th><th>Exited borrowers</th><th>Loans covered</th><th>Paid to lenders</th><th>Repaid to the reserve since</th><th>Still owed to the reserve at week '+LAST.week+'</th></tr></thead><tbody>'+
+    (rows.length ? rows.map(r=>tr('Week '+r.w, r)).join('') + tr('All payouts', T, 'sumrow')
+                 : '<tr><td colspan="6" style="text-align:left" class="hint">No payout yet: the first is at the end of week '+nextW+'.</td></tr>')+'</tbody>';
+  $('res-note').textContent='One row for each payout so far, every '+(C.csrMonths===1?'month':C.csrMonths===12?'year':C.csrMonths+' months')+'. Each payout covers the borrowers who are out of the scheme (exited) in that week, on loans the reserve has not already paid on; anyone who exited and came back before the payout is not covered. One exited borrower can owe several lenders, one loan each, so there can be more loans covered than borrowers; the reserve pays each lender separately. The total of exited borrowers can count the same person twice if they exited, came back and exited again. Repaid to the reserve since: what borrowers paid back toward that payout\u2019s money when they repaid their exit balance and came back. Still owed to the reserve: the rest of it, money the reserve has paid out and not had back yet; it comes back only if those borrowers return. '+
+    (LAST.week<nextW?'Next payout at the end of week '+nextW+'. ':'')+(LAST.runs>1?'Averaged over '+LAST.runs+' repetitions.':'');
+}
+
 /* GROUPS SIDE BY SIDE: one row per group, plus A to D together and everyone. Shares are of the group's people. */
 function renderGroups(C, pool){
   const t=$('t-groups'); if(!t) return;
@@ -3248,22 +3392,23 @@ function renderGroups(C, pool){
   const pc=x=>(100*x).toFixed(1)+'%';
   const missR=g=>{ const m=g.reduce((s,p)=>s+p.missed,0), d=g.reduce((s,p)=>s+p.paid+p.missed,0); return d?m/d:0; };
   const cols=[
-    ['People', g=>asNumber(g.length/R)],
-    ['Excluded now', g=>pc(share(g,p=>lockedOut(p,C)))],
-    ['In default now', g=>pc(share(g,p=>p.inDefault))],
-    ['Exited at some point', g=>pc(share(g,p=>p.exits))],
-    ['Instalments missed', g=>pc(missR(g))],
-    ['Mean rating', g=>mean(g,p=>p.cr).toFixed(1)],
-    ['Mean pillow bank', g=>rupees0(mean(g,p=>p.pb))],
-    ['Mean long-term assets', g=>rupees0(mean(g,p=>p.lta))],
-    ['Interest paid, per person', g=>rupees0(mean(g,p=>p.interestPaid))],
-    ['Interest earned, per person', g=>rupees0(mean(g,p=>p.interestEarned))]
+    ['People (total)', g=>asNumber(g.length/R)],
+    ['Excluded now (% of group)', g=>pc(share(g,p=>lockedOut(p,C)))],
+    ['In default now (% of group)', g=>pc(share(g,p=>p.inDefault))],
+    ['Exited at some point (% of group)', g=>pc(share(g,p=>p.exits))],
+    ['Instalments missed (% of those due)', g=>pc(missR(g))],
+    ['Rating (average)', g=>mean(g,p=>p.cr).toFixed(1)],
+    ['Pillow bank (average per person)', g=>rupees0(mean(g,p=>p.pb))],
+    ['Long-term assets (average per person)', g=>rupees0(mean(g,p=>p.lta))],
+    ['Interest paid (average per person)', g=>rupees0(mean(g,p=>p.interestPaid))],
+    ['Interest earned (average per person)', g=>rupees0(mean(g,p=>p.interestEarned))],
+    ['Net interest (average per person)', g=>rupees0(mean(g,p=>p.interestEarned-p.interestPaid))]
   ];
   const rows=CATS.map(k=>['<span class="catchip" style="background:'+COLOR[k]+'">'+k+'</span> '+CATSHORT[k], pool.filter(p=>p.cat===k), false])
     .concat([['A to D', pool.filter(p=>p.cat!=='E'), true], ['Everyone', pool, true]]);
   t.innerHTML='<thead><tr><th>Group</th>'+cols.map(c=>'<th>'+c[0]+'</th>').join('')+'</tr></thead><tbody>'+
     rows.map((r,i)=>'<tr'+(r[2]&&i===CATS.length?' class="sumrow"':'')+'><td>'+r[0]+'</td>'+cols.map(c=>'<td>'+c[1](r[1])+'</td>').join('')+'</tr>').join('')+'</tbody>';
-  $('grp-note').textContent='At week '+LAST.week+(R>1?', averaged over '+R+' repetitions':'')+'. Excluded now means exited, paused, or rated below '+C.crNoLoan+', the same as Excluded now under Access to credit; people only at a loan limit are not counted. Instalments missed is the share of all instalments that fell due. Interest figures are totals to date, per person in the group.';
+  $('grp-note').textContent='At week '+LAST.week+(R>1?', averaged over '+R+' repetitions':'')+'. Excluded now means exited, paused, or rated below '+C.crNoLoan+', the same as Excluded now under Access to credit; people only at a loan limit are not counted. Instalments missed is the share of all instalments that fell due. Interest figures are totals to date, per person in the group. Net interest is interest earned less interest paid; across everyone it adds up to zero.';
 }
 
 /* COLLAPSIBLE CHART SECTIONS: the chart cards are grouped under headings that open and close.
@@ -3273,7 +3418,7 @@ const CHART_SECTIONS=[
   ['Long-term assets', ['Long-term assets','Interest earned on long-term assets'], true],
   ['Defaults', ['Participants in default','Times gone into default, per participant','Average weeks per default','Default owed per participant'], false],
   ['Access and exits', ['Cannot borrow','People exited','Owed by exited people'], false],
-  ['Interest and losses', ['Interest paid per participant','Interest earned per participant','Net lent per participant','Lent principal missed or lost, per lender','Interest earned vs principal missed or lost'], true],
+  ['Interest and losses', ['Interest paid per participant','Interest earned per participant','Net interest per participant','Lenders\u2019 net result per participant','Net lent per participant','Lent principal missed or lost, per lender','Interest earned vs principal missed or lost'], true],
   ['Lending market', ['Origination and unmet demand'], false],
   ['Status by group and archetype', ['Status at the horizon'], false]
 ];
@@ -3319,7 +3464,7 @@ function settingLabel(k){
   m=k.match(/^bias(\d)CR$/); if(m) return 'effort bias tier '+m[1]+' rating';
   m=k.match(/^band(\d)(CR|Max)$/); if(m) return 'rating band '+m[1]+(m[2]==='CR'?' rating':' loans');
   const special={ltaAbove:'long-term assets above', ltaTo:'long-term assets back down to', ltaRate:'long-term asset interest %', trackRows:'track-record limit', shockRows:'sudden expenses', maxLoans:'most loans at a top rating', crNoLoan:'no loans below rating',
-    crPaidClean:'rating: paid, not in default', crMissClean:'rating: missed, not in default', crPaidDef:'rating: paid, in default', crMissDef:'rating: missed, in default', crIdleDef:'rating: nothing paid, in default'};
+    crPaidClean:'rating: paid, not in default', crMissClean:'rating: missed, not in default', crPaidDef:'rating: paid, in default', crMissDef:'rating: missed, in default', crIdleDef:'rating: nothing paid, in default', clearToCR:'rating on clearing a default', csrOn:'CSR reserve', csrMonths:'CSR payout every (months)', ltaCrOn:'long-term assets to stay able to borrow'};
   if(special[k]) return special[k];
   m=k.match(/^clr(\d)$/); if(m) return 'rating: default cleared, share '+m[1];
   m=k.match(/^crClr(\d)$/); if(m) return 'rating: default cleared, points '+m[1];
@@ -3334,7 +3479,7 @@ function settingValue(k,v){
 }
 function changedFromDefaults(raw){
   if(!raw) return [];
-  return Object.keys(DEFAULTS).filter(k=>k!=='crBasis' && k!=='runs').filter(k=>{
+  return Object.keys(DEFAULTS).filter(k=>k!=='crBasis' && k!=='runs' && k!=='csrOn' && k!=='csrMonths').filter(k=>{   /* the reserve has its own column */
     const d=DEFAULTS[k], v=raw[k];
     if(typeof d==='number') return Math.abs(parseFloat(v)-d)>1e-9;
     if(typeof d==='string' && (k==='trackRows'||k==='shockRows')){ try{ return JSON.stringify(JSON.parse(v||'[]'))!==JSON.stringify(JSON.parse(d)); }catch(e){ return true; } }
@@ -3348,15 +3493,15 @@ $('save-scenario').onclick=()=>{
   const changes=changedFromDefaults(LASTRAW);
   const typed=$('scen-name').value.trim();
   scenarios.push({
-    v:2,
+    v:3,
     name: typed || (changes.length ? 'Run '+(scenarios.length+1) : 'Defaults'),
     changes,
     when:new Date().toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),
     weeks:LAST.week, runs:C.runs,
     exE:KF.exE, exAD:KF.exAD, behind:last.behind, people:KF.people,
-    earned:KF.earned, lost:KF.lost, cover:KF.cover, lendYr:KF.lendYr, lendYrNet:KF.lendYrNet, retBase:'in2',
+    earned:KF.earned, lost:KF.lost, cover:KF.cover, lendYrNet:KF.lendYrNet, retBase:'in3',
     coverExit:KF.coverExit, lendYrExit:KF.lendYrExit,
-    resOn:C.resOn, resPeak:KF.resPeak,
+    csrOn:C.csrOn, csrMonths:C.csrMonths, resPaid:KF.resPaid, resBack:KF.resBack, resPeak:KF.resPeak,
     loans:LAST.weekly.reduce((s,r)=>s+r.made,0), noLender:noLenderPct,
     inelig:LAST.weekly.reduce((s,r)=>s+r.blocked,0)
   });
@@ -3371,7 +3516,8 @@ function drawCompare(){
   const P=x=>(100*x).toFixed(1)+'%';
   const cols=[
     ['Run', s=>'<strong>'+escapeHtml(s.name||dash)+'</strong><span class="cmp-sub">'+s.weeks+' weeks \u00D7 '+s.runs+(s.runs===1?' run':' runs')+' \u00B7 '+s.when+'</span>', 'l'],
-    ['Changed from the defaults', s=>s.v===2 ? (s.changes.length ? s.changes.map(escapeHtml).join('<br>') : 'nothing') : '<span class="hint">added before this column existed</span>', 'l'],
+    ['CSR reserve', s=>s.v>=3 ? (s.csrOn ? '<strong>On</strong><span class="cmp-sub">every '+(s.csrMonths===1?'month':s.csrMonths===12?'year':s.csrMonths+' months')+'</span>' : 'Off') : '<span class="hint">measured only (older run)</span>', 'l'],
+    ['Changed from the defaults', s=>s.v>=2 ? (s.changes.length ? s.changes.map(escapeHtml).join('<br>') : 'nothing') : '<span class="hint">added before this column existed</span>', 'l'],
     ['E excluded', s=>has(s,'exE')?P(s.exE):dash],
     ['A to D excluded', s=>has(s,'exAD')?P(s.exAD):dash],
     ['In default now', s=>asNumber(s.behind)+(has(s,'people')?' of '+s.people:'')],
@@ -3379,9 +3525,10 @@ function drawCompare(){
     ['Principal missed or lost', s=>has(s,'lost')?rupees0(s.lost):(has(s,'wop')?rupees0(s.arrears+s.wop):dash)],
     ['Interest ÷ missed or lost', s=>has(s,'cover')?s.cover.toFixed(2)+'×':dash],
     ['Interest ÷ written off only (arrears not counted as lost)', s=>has(s,'coverExit')?s.coverExit.toFixed(2)+'×':dash],
-    ['\u20B91 after a year, with / without CSR', s=>!has(s,'lendYr')?dash:(s.retBase==='in2' ? '\u20B9'+(1+s.lendYr).toFixed(2)+' / \u20B9'+(1+s.lendYrNet).toFixed(2) : '<span class="hint">older method, not comparable</span>')],
-    ['₹1 after a year, without CSR, arrears not counted as lost', s=>has(s,'lendYrExit')?'₹'+(1+s.lendYrExit).toFixed(2):dash],
-    ['CSR needed (most ever)', s=>has(s,'resPeak')&&s.resOn?rupees0(s.resPeak)+(has(s,'people')?'<span class="cmp-sub">'+rupees0(s.resPeak/s.people)+' per person</span>':''):dash],
+    ['\u20B91 after a year', s=>has(s,'lendYrNet')?'\u20B9'+(1+s.lendYrNet).toFixed(2):dash],
+    ['\u20B91 after a year, arrears not counted as lost', s=>has(s,'lendYrExit')?'\u20B9'+(1+s.lendYrExit).toFixed(2):dash],
+    ['Reserve paid to lenders', s=>s.v>=3&&s.csrOn?rupees0(s.resPaid)+'<span class="cmp-sub">'+rupees0(s.resBack)+' had back</span>':dash],
+    ['Reserve most out at once', s=>s.v>=3&&s.csrOn?rupees0(s.resPeak)+(has(s,'people')?'<span class="cmp-sub">'+rupees0(s.resPeak/s.people)+' per person</span>':''):dash],
     ['Loans made', s=>count(s.loans)],
     ['Requests with no lender', s=>has(s,'noLender')?s.noLender.toFixed(0)+'%':dash],
     ['', (s,i)=>'<button type="button" class="cmp-del" data-i="'+i+'" title="Remove this run" aria-label="Remove this run">\u00D7</button>']
